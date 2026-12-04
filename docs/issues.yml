@@ -1287,3 +1287,40 @@ milestones:
               - container structure test runs uv --version
             guardrail_refs:
               - CI-039
+
+      - id: PDO-TOOLS-001
+        status: open
+        title: Add the Python checks the pack now names
+        decision: >-
+          In the context of a Python caller, facing dead code and an
+          undeclared dependency the quality workflow does not see, we
+          decided to add those gates, to achieve one place a caller turns
+          them on, accepting a scheduled mutation score rather than a
+          pull-request gate.
+        overview:
+          problem: >-
+            The Python pack names vulture, deptry, an optional basedpyright
+            gate, Hypothesis, and mutmut. mutmut runs only on a self-schedule
+            today and has no score gate.
+          goal: >-
+            The quality workflow can run vulture, an optional basedpyright
+            gate, a Hypothesis profile, and a mutmut input with a score gate.
+        acceptance_criteria:
+          - The epic names vulture, basedpyright, Hypothesis, and mutmut
+          - The mutmut input records a score
+        guardrail_refs:
+          - PY-QUAL-003
+          - PY-RUN-005
+          - PY-TEST-004
+          - PY-TEST-005
+        tasks:
+          - id: PDO-TOOLS-001-T1
+            status: open
+            title: Design the quality inputs
+            instructions:
+              files:
+                - .github/workflows/
+            verification:
+              - The design names the mutmut score input
+            guardrail_refs:
+              - PY-TEST-005
