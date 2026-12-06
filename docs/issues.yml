@@ -1324,3 +1324,132 @@ milestones:
               - The design names the mutmut score input
             guardrail_refs:
               - PY-TEST-005
+
+  - name: Wave 6
+    epics:
+      - id: PDO-WAVE6-001
+        status: open
+        title: Adopt Wave 6 commondevops v6.18.1 and containerdevops 6.15.0+ changes
+        decision: >-
+          In the context of maintaining pydevops reusable workflows and the
+          ci-python image, facing stale commondevops v6.9.0 and containerdevops
+          6.8.0 caller pins, deprecated scripts_ref usage on
+          common-release-digests, and missing signature verification on
+          published rescans, we decided to collapse all commondevops callers
+          to v6.18.1 (ec89d06dd7e22d3908717804a2fa2fe3d029bd31), re-pin all
+          containerdevops callers to 6.15.0 or later, drop deprecated
+          scripts_ref from ci-python-image.yml release-digests, and enable
+          verify_signature with CI-062 digest write-back after the next
+          cosign 3 ci-python publish, to achieve CI-034 pin unity, reliable
+          REL-PUB-005 per-image release digest sections, and SC-SIGN-002
+          verification, accepting that verify_signature and digest write-back
+          wait on the next clean ci-python publish under PDO-IMG-002.
+        overview:
+          problem: >-
+            Five workflows pin commondevops v6.9.0
+            (5d8b83da2f8f0c0c1bd894ef920619fe127c033e) and three workflows pin
+            containerdevops 6.8.0 (ae9dbee9e4537bd3a0b533de3bad011cb44b201e).
+            ci-python-image.yml passes deprecated scripts_ref to
+            common-release-digests.yml rather than using the v6.18.1 inline
+            per-image writer
+            (https://github.com/pirlruc/commondevops/tree/v6.18.1).
+            Published ci-python rescans in devops-scheduled.yml omit
+            verify_signature because ci-python 3.10.1 was published on
+            containerdevops 6.8.0 before cosign 3 signing landed
+            (https://github.com/pirlruc/containerdevops).
+          goal: >-
+            Consolidate all commondevops callers and literal scripts_ref pins
+            on v6.18.1 (ec89d06dd7e22d3908717804a2fa2fe3d029bd31), consolidate
+            all containerdevops callers and literal scripts_ref pins on 6.15.0
+            or later, stop passing deprecated scripts_ref to
+            common-release-digests.yml so releases write one
+            "## Image digests: ghcr.io/pirlruc/ci-python" section, and turn on
+            verify_signature: true with CI-062 digest write-back after the
+            next cosign 3 ci-python publish.
+        architecture:
+          target: .github/workflows/
+          modules:
+            - .github/workflows/artifact-sweep.yml
+            - .github/workflows/ci-python-image.yml
+            - .github/workflows/common-supply-chain.yml
+            - .github/workflows/devops-ci.yml
+            - .github/workflows/devops-scheduled.yml
+            - .github/workflows/hub-description.yml
+            - .github/workflows/python-quality.yml
+            - docs/ai-agent-handoff.md
+            - docs/workflows.md
+            - docs/docker-hub.md
+            - docs/github-packages.md
+        acceptance_criteria:
+          - Every pirlruc/commondevops uses pin and literal scripts_ref equals v6.18.1 (ec89d06dd7e22d3908717804a2fa2fe3d029bd31)
+          - Every pirlruc/containerdevops uses pin and literal scripts_ref equals one release at 6.15.0 or later
+          - "ci-python-image.yml release-digests omits deprecated scripts_ref and writes one ## Image digests: ghcr.io/pirlruc/ci-python section"
+          - "After the next cosign 3 ci-python publish, published digests are written back (CI-062) and devops-scheduled.yml blocking ci-python rescans set verify_signature: true (SC-SIGN-002)"
+        guardrail_refs:
+          - CI-034
+          - REL-PUB-005
+          - SC-SIGN-002
+          - CI-062
+        tasks:
+          - id: PDO-WAVE6-001-T1
+            status: open
+            title: Re-pin commondevops callers and literal scripts_ref to v6.18.1
+            instructions:
+              files:
+                - .github/workflows/artifact-sweep.yml
+                - .github/workflows/ci-python-image.yml
+                - .github/workflows/common-supply-chain.yml
+                - .github/workflows/devops-ci.yml
+                - .github/workflows/devops-scheduled.yml
+                - docs/ai-agent-handoff.md
+                - docs/workflows.md
+            verification:
+              - "! rg -n 'pirlruc/commondevops/\\.github/workflows/' .github/workflows | rg -v ec89d06dd7e22d3908717804a2fa2fe3d029bd31"
+              - "! rg -n '5d8b83da2f8f0c0c1bd894ef920619fe127c033e' .github/workflows docs/ai-agent-handoff.md"
+              - sh scripts/check-ci-local.sh
+            guardrail_refs:
+              - CI-034
+          - id: PDO-WAVE6-001-T2
+            status: open
+            title: Re-pin containerdevops callers and literal scripts_ref to 6.15.0 or later
+            instructions:
+              files:
+                - .github/workflows/ci-python-image.yml
+                - .github/workflows/devops-scheduled.yml
+                - .github/workflows/hub-description.yml
+                - docs/ai-agent-handoff.md
+            verification:
+              - "! rg -n 'ae9dbee9e4537bd3a0b533de3bad011cb44b201e' .github/workflows docs/ai-agent-handoff.md"
+              - "test $(rg -o 'pirlruc/containerdevops/\\.github/workflows/[^@]+@[0-9a-f]{40}' .github/workflows | sed 's/.*@//' | sort -u | wc -l) -eq 1"
+              - sh scripts/check-ci-local.sh
+            guardrail_refs:
+              - CI-034
+          - id: PDO-WAVE6-001-T3
+            status: open
+            title: Remove deprecated scripts_ref from ci-python-image release-digests
+            instructions:
+              files:
+                - .github/workflows/ci-python-image.yml
+            verification:
+              - "! awk '/^  release-digests:/,0' .github/workflows/ci-python-image.yml | grep -q 'scripts_ref:'"
+              - "rg -n 'common-release-digests\\.yml@ec89d06dd7e22d3908717804a2fa2fe3d029bd31' .github/workflows/ci-python-image.yml"
+              - actionlint .github/workflows/ci-python-image.yml
+            guardrail_refs:
+              - REL-PUB-005
+              - CI-034
+          - id: PDO-WAVE6-001-T4
+            status: open
+            title: Enable verify_signature on ci-python rescans and write back digests after cosign 3 publish
+            instructions:
+              files:
+                - .github/workflows/devops-scheduled.yml
+                - .github/workflows/python-quality.yml
+                - docs/docker-hub.md
+                - docs/github-packages.md
+                - docs/ai-agent-handoff.md
+            verification:
+              - "rg -n 'verify_signature: true' .github/workflows/devops-scheduled.yml"
+              - sh scripts/check-ci-local.sh
+            guardrail_refs:
+              - SC-SIGN-002
+              - CI-062

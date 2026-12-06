@@ -15,3 +15,5 @@ milestones:
     description: Reusable python-quality workflow, scripts, Dependabot, ai-reviewer prompt
   - name: Continuous improvement
     description: Follow-up epics from reviews and ops findings
+  - name: Wave 6
+    description: Adopt Wave 6 commondevops v6.18.1 and containerdevops 6.15.0+ changes
