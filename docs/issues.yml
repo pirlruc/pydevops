@@ -1453,3 +1453,41 @@ milestones:
             guardrail_refs:
               - SC-SIGN-002
               - CI-062
+
+      - id: PDO-AUDIT-001
+        status: open
+        title: Audit the consumer lock instead of the tool environment
+        decision: >-
+          In the context of a Python quality scan, facing vulnerability
+          findings that come from the CI tool environment, we decided to
+          audit the consumer lockfile when one exists, to achieve findings
+          that match the application that ships, accepting that a tree with
+          no lock still audits the tool environment.
+        overview:
+          problem: >-
+            pip-audit with no requirements file reports the tool environment,
+            so a clean application lock still fails the vulnerability gate.
+          goal: >-
+            A uv.lock is exported and audited with hashes. A requirements
+            file is audited directly. Otherwise the current command remains.
+        acceptance_criteria:
+          - uv.lock selects uv export and pip-audit --require-hashes
+          - requirements*.txt is passed with -r
+          - a tree with neither keeps the environment audit
+        guardrail_refs:
+          - PY-SEC-008
+          - SC-VULN-001
+        tasks:
+          - id: PDO-AUDIT-001-T1
+            status: open
+            title: Audit the consumer lock from the security phase
+            instructions:
+              files:
+                - scripts/ci_run_quality.sh
+                - tests/test_pip_audit_lock.py
+                - CHANGELOG.md
+            verification:
+              - uv run pytest tests/test_pip_audit_lock.py
+              - sh scripts/check-ci-local.sh
+            guardrail_refs:
+              - PY-SEC-008
