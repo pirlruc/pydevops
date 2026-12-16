@@ -269,6 +269,31 @@ if [[ "${want_static}" == "1" ]]; then
     fi
 fi
 
+run_consumer_pip_audit() {
+    if [[ -f uv.lock ]]; then
+        uv export --frozen --format requirements-txt --no-emit-project >"$OUT/audit-requirements.txt"
+        pip-audit --disable-pip --require-hashes -r "$OUT/audit-requirements.txt" \
+            --format json --output "$OUT/pip_audit.json" \
+            >"$OUT/pip_audit.stdout" 2>"$OUT/pip_audit.stderr" || true
+        return 0
+    fi
+    shopt -s nullglob
+    local reqs=(requirements*.txt)
+    shopt -u nullglob
+    if [[ ${#reqs[@]} -gt 0 ]]; then
+        local args=()
+        local req
+        for req in "${reqs[@]}"; do
+            args+=(-r "$req")
+        done
+        pip-audit "${args[@]}" --format json --output "$OUT/pip_audit.json" \
+            >"$OUT/pip_audit.stdout" 2>"$OUT/pip_audit.stderr" || true
+        return 0
+    fi
+    pip-audit --format json --output "$OUT/pip_audit.json" \
+        >"$OUT/pip_audit.stdout" 2>"$OUT/pip_audit.stderr" || true
+}
+
 if [[ "${want_security}" == "1" ]]; then
     # Dependency health: uv lockfile consistency (with deptry below for unused/missing deps)
     if command -v uv >/dev/null 2>&1 && [[ -f pyproject.toml ]]; then
@@ -306,9 +331,9 @@ if [[ "${want_security}" == "1" ]]; then
         echo "deptry not installed" >"$OUT/deptry.txt"
     fi
 
-    # pip-audit
+    # pip-audit. A lockfile is the consumer. The tool environment is the fallback.
     if command -v pip-audit >/dev/null 2>&1; then
-        pip-audit --format json --output "$OUT/pip_audit.json" 2>"$OUT/pip_audit.stderr" || true
+        run_consumer_pip_audit
     else
         rm -f "$OUT/pip_audit.json"
     fi

@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `pip-audit` reads the consumer `uv.lock` or `requirements*.txt` when one is present. The tool environment is audited only when the consumer has neither.
+
 ## [3.11.3] - 2026-11-26
 
 ### Fixed
