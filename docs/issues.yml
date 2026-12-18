@@ -1491,3 +1491,82 @@ milestones:
               - sh scripts/check-ci-local.sh
             guardrail_refs:
               - PY-SEC-008
+
+      - id: PDO-MUT-001
+        status: open
+        title: Read the mutmut floor from the consumer Python profile
+        decision: >-
+          In the context of a scheduled mutation run, facing a score
+          hardcoded at 85 percent, we decided the job should read
+          mutation_score_min from the consumer python
+          profile.thresholds.yml, to achieve one org floor, accepting that
+          PDO-TOOLS-001 still records the score as a workflow input.
+        overview:
+          problem: >-
+            devops-scheduled.yml gates mutmut at 85 percent. The Python
+            profile has no mutation_score_min key. PDO-TOOLS-001 names a
+            score input and does not read the caller file.
+          goal: >-
+            The scheduled job fails when the score is below the consumer
+            profile value.
+        acceptance_criteria:
+          - python/profile.thresholds.yml defines mutation_score_min
+          - the scheduled mutmut job reads that key from the caller checkout
+          - a missing key fails closed
+        guardrail_refs:
+          - PY-TEST-005
+          - CI-008
+        tasks:
+          - id: PDO-MUT-001-T1
+            status: open
+            title: Read mutation_score_min from the consumer profile
+            instructions:
+              files:
+                - .github/workflows/devops-scheduled.yml
+                - docs/guardrails/python/profile.thresholds.yml
+                - CHANGELOG.md
+            verification:
+              - sh scripts/check-ci-local.sh
+            guardrail_refs:
+              - PY-TEST-005
+
+      - id: PDO-CAP-001
+        status: open
+        title: Read Any density and vulnerability caps from the consumer profile
+        decision: >-
+          In the context of a Python quality job, facing Any-density and
+          vulnerability caps that live only on the strictness tiers, we
+          decided the job should read those caps from the consumer python
+          profile.thresholds.yml or document why the tiers stay the source,
+          to achieve one floor, accepting that coverage and complexity
+          already come from that file.
+        overview:
+          problem: >-
+            mypy_any_per_kloc_lt and vuln_high_max are constants on the
+            Low, Medium, and High tiers in scripts/quality_gates/config.py.
+            They are not keys in python/profile.thresholds.yml.
+            CONSUMER_THRESHOLDS already points at the caller file.
+          goal: >-
+            Those two caps are keys in the consumer profile, or the
+            workflow comment states why the strictness tier remains the
+            source.
+        acceptance_criteria:
+          - the profile defines the Any-density cap and the high-vulnerability cap, or the tier comment explains why not
+          - a recorded consumer deviation still overrides the org default
+          - the High Any-density default stays under 1 per 1k
+        guardrail_refs:
+          - PY-TEST-005
+          - PY-SEC-008
+        tasks:
+          - id: PDO-CAP-001-T1
+            status: open
+            title: Move the two caps onto the profile or document the tier
+            instructions:
+              files:
+                - scripts/quality_gates/config.py
+                - docs/guardrails/python/profile.thresholds.yml
+                - CHANGELOG.md
+            verification:
+              - sh scripts/check-ci-local.sh
+            guardrail_refs:
+              - PY-SEC-008
