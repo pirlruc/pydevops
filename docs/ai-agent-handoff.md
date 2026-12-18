@@ -197,7 +197,7 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
   commondevops 5.4.1, and containerdevops 6.3.0. braces GHSA-vfj7-8cjw-p6xm
   is ignored until 2027-01-31.
 
-*Last updated: 2026-11-26 — 3.11.0 adds generated_paths and a hashed wheel install line. Quality jobs still pull ci-python 3.10.1. PDO-IMG-002 stays open.*
+*Last updated: 2026-12-18 — PDO-MUT-001 and PDO-CAP-001 are open proposals. They are not implemented.*
 
 *Last updated: 2026-11-24 — A current-DHI rebuild of ci-python still fails the library scan. pip vendors setuptools 70.3.0, and syft and grype still contain golang.org/x/crypto v0.58.0.*
 
