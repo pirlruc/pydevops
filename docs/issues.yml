@@ -1570,3 +1570,53 @@ milestones:
               - sh scripts/check-ci-local.sh
             guardrail_refs:
               - PY-SEC-008
+      - id: PDO-SCRIPTS-001
+        status: open
+        title: Run the Python gates on a repository of flat scripts
+        decision: >-
+          In the context of repositories whose Python is a folder of scripts
+          with no package, facing a gates script, a monthly advisory job, and
+          a mutation job copied into each of them, we decided to propose a
+          flat-script mode for python-quality.yml that reads the caller's
+          hash-locked tool requirements and measures coverage per module,
+          with an optional scheduled advisory and mutation job, to achieve
+          one pinned implementation of those gates, accepting a second
+          layout in the reusable workflow.
+        overview:
+          problem: >-
+            guardrails, methodologies, and github-scaffold each carry a
+            check-python-gates.sh (mypy strict, docstrings, vulture and
+            deptry, bandit, coverage per module, radon), a monthly workflow
+            that runs pip-audit and mutmut, and a copy of the same tool
+            lock. python-quality.yml expects an installable package and a
+            uv project, so none of them can call it. PDO-TOOLS-001 adds
+            gates for packages, and CMN-PYTEST-001 runs only unittest and
+            ruff, so neither covers this layout.
+          goal: >-
+            A caller with scripts/ and tests/ and a requirements.txt lock
+            calls one reusable workflow for the pull-request gates and the
+            same workflow on a schedule for pip-audit and the mutation
+            score, and deletes its copies.
+        acceptance_criteria:
+          - An input selects the flat-script layout, the scripts directory, the tests directory, and the lock file
+          - Coverage, complexity, and docstring floors are read from the caller's docs/guardrails/python profile, as PDO-MUT-001 does
+          - A scheduled mode runs pip-audit on every caller lock and mutmut with the score floor, and does not fail the pull-request mode
+          - The three documentation repositories can replace their copies in one pull request each
+        guardrail_refs:
+          - PY-TEST-002
+          - PY-TEST-005
+          - PY-SEC-004
+          - CI-008
+          - CI-029
+        tasks:
+          - id: PDO-SCRIPTS-001-T1
+            status: open
+            title: Design the flat-script inputs of python-quality.yml
+            instructions:
+              files:
+                - .github/workflows/python-quality.yml
+                - README.md
+            verification:
+              - The design names each input and the copied file it replaces in the three documentation repositories
+            guardrail_refs:
+              - CI-008
