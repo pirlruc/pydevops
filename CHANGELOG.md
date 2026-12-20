@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- Proposal PDO-SCRIPTS-001: a flat-script mode for `python-quality.yml`, so documentation repositories can drop their copied gates and monthly jobs. Issue text only.
+
 ## [3.11.4] - 2026-12-16
 
 ### Fixed
