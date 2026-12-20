@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- `docs/issues.yml` lists the open Epics PDO-LINT-001 and PDO-SECRETS-001 (#319, #329), which existed only on GitHub.
 - Proposal PDO-SCRIPTS-001: a flat-script mode for `python-quality.yml`, so documentation repositories can drop their copied gates and monthly jobs. Issue text only.
 
 ## [3.11.4] - 2026-12-16
