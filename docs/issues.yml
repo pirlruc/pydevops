@@ -1324,6 +1324,56 @@ milestones:
               - The design names the mutmut score input
             guardrail_refs:
               - PY-TEST-005
+      - id: PDO-LINT-001
+        status: open
+        title: Include test source roots in pylint phase and document migration ignore patterns
+        overview:
+          problem: >-
+            Running `pylint` on `tests/*.py` without `tests` on
+            `PYTHONPATH` emits an `import-error` per test file
+            importing `conftest`, inflating `Code issues per KLoC`.
+            Additionally, passing explicit migration file paths
+            bypasses `[tool.pylint.main] ignore`.
+          goal: >-
+            Ensure `pydevops` `pylint` invocation includes `tests`
+            in `PYTHONPATH` so only real lint issues count toward
+            the `<= 5.0 / 1K SLOC` gate.
+        decision: >-
+          In the context of Python repositories running `pylint`
+          across `src` and `tests`, facing false-positive
+          `import-error` findings when test modules import shared
+          `conftest` helpers without `tests` on `PYTHONPATH`, we
+          decided to propose adding `tests` to `PYTHONPATH` (or
+          `--source-roots`) in the static quality phase, to achieve
+          accurate `Code issues per KLoC` gate measurements,
+          accepting a small runner wrapper update.
+      - id: PDO-SECRETS-001
+        status: open
+        title: Use the root Gitleaks settings when a working directory is set
+        overview:
+          problem: >-
+            With `working_directory` set, the secrets scan runs in
+            that folder and reads Gitleaks settings only from
+            there. An allow list in the repository root has no
+            effect, with no message. Published test vectors then
+            fail the scan, although the root scan accepts them.
+          goal: >-
+            The scan uses the same settings wherever the project
+            lives in the repository.
+        decision: >-
+          In the context of a repository with the project in a
+          subfolder, facing two scans that read different settings,
+          we decided that the scan uses the settings in the working
+          directory and otherwise those in the repository root, to
+          achieve one allow list, accepting one more rule to
+          document.
+        acceptance_criteria:
+          - Without settings in the working directory, the scan uses the file in the repository root
+          - The log names the settings file in use
+          - A test covers both places, and neither
+          - The documentation says that no symbolic link is needed
+        guardrail_refs:
+          - CI-008
 
   - name: Wave 6
     epics:
