@@ -3,20 +3,17 @@
 **Repository purpose:** Reusable GitHub Actions (“Quality-as-a-Service”) and Python scripts for
 Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.md).
 
-## Branch / pins (2026-11-24)
+## Branch / pins (2026-12-22)
 
 | Item | Value |
 |------|-------|
-| Branch | `main`. Published tip is **3.10.1** (`1ebe447374d2fb655ee35eff578117be0c110865`). The repo is public; the owner can set it private. |
-| `docs/guardrails` | tag **1.17.1** → `8508e93691aa3c4f769ecc215ddc83ecf26e70b2` |
-| `.github/scaffold` | tag **1.14.2** → `615dbbcbe906d62a29e4f4e4118cb94cb119f5a5` |
-| methodologies (links only; not a submodule) | tag **1.12.1** |
-| commondevops caller pin | v6.9.0 `5d8b83da2f8f0c0c1bd894ef920619fe127c033e` |
-| containerdevops caller pin | tag **6.8.0** → `ae9dbee9e4537bd3a0b533de3bad011cb44b201e` |
-| ci-python (debian, unsuffixed) | `3.10.1` linux/amd64 `sha256:8bdd74a184074a58c75473da06fce79d890ef2ddb230011ddf70ebfb7b10778d` |
-| ci-python (alpine) | `3.10.1-alpine` linux/amd64 `sha256:6e5215fd529e3639b7009dd50cb267633919b36593cecc195813d6ccae3a1ad7` |
-| Latest annotated tag | Cut **`3.11.0`** from this change. README `uses:` example is `@3.11.0`. Quality jobs still pull ci-python **3.10.1**. |
-| Package version | **3.0.1** (`pyproject.toml`) |
+| Branch | `main`. Latest release **3.12.0** (step 1 of the wave 14 ops plan). The repo is public. |
+| `docs/guardrails` | tag **1.23.0** → `dbf920f7bdf22f763221895a05be995aa1bb6bc5` |
+| `.github/scaffold` | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
+| commondevops caller pin | v6.29.0 `a67a2a71f9af7da3cea06e3ed1aed2aa25925a44`, one pin in every workflow (CI-034) |
+| containerdevops caller pin | **6.8.0** `ae9dbee9e4537bd3a0b533de3bad011cb44b201e` in `ci-python-image.yml` and `hub-description.yml` until the pipeline move (PDO-WAVE6-001-T2) |
+| ci-python in `python-quality.yml` | `3.10.1` `sha256:8bdd74a1…`. The newest published images are 3.11.4 (release notes list the digests). The rescans read the newest release, not this pin |
+| Package version | **3.0.1** (`pyproject.toml`, not the release version) |
 
 ## Delivery status
 
@@ -92,7 +89,12 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 - Pytest uses `.venv/bin/pytest` when the caller synced a workspace. The image's pytest does not see that install. Bandit skips `.venv` and `.github/scaffold`; those trees are not the caller's code. Radon, pylint, and ruff skip the top-level `scripts` directory. A package named `scripts` is scanned. `generated_paths` is the input for generated trees. The High line-precision ceiling is 25% because mypy counts PEP 695 type variables as imprecise lines. Any expressions stay on the any-exprs gate.
 
 - Mutmut 3 keeps a survived verdict until that mutant's result is cleared. Adding tests does not re-run mutants whose exit code is already stored. Clear survived (and no-test) entries in `mutants/scripts/**/*.meta` before `mutmut run` when the goal is to kill existing survivors. Killed results can stay cached.
-- Callers pin commondevops **v6.9.0** (`5d8b83d`). The scaffold job needs `issues: read`. Scorecard and supply-chain jobs need `actions: read` for the nested SARIF upload. Omitting either is a workflow `startup_failure` with no jobs.
+- Self-CI pins commondevops **v6.29.0**. The scaffold job needs `issues: read`. Scorecard and supply-chain jobs need `actions: read` for the nested SARIF upload. Omitting either is a workflow `startup_failure` with no jobs.
+- `scripts/check-ci-local.sh` skips `threshold-drift` in the local runner (no token for the private guardrails) and runs `check-threshold-drift.sh` directly. The smoke call needs the private ci-python image; run the fixture by hand with a clean copy of this repository mounted at `/app/.devops` (the host `.venv` does not work in the container), and mount the host `uv`: ci-python 3.10.1 has none (PDO-IMG-003).
+- Docker on this host cannot mount `/tmp`, and its DNS sometimes times out (grype database, PyPI). Use `~/.cache/pydevops-local`, and rerun once before reading a failure as real.
+- A src-layout caller sets `[tool.pylint.main] source-roots = ["src"]`. The workflow's pylint cannot import the package otherwise and scores it about 5/10. `fixtures/quality` shows the setting, and `[tool.bandit] exclude_dirs` for test asserts.
+- The scaffold sync vendors `check_suppressions.py` and six `suppression_*.py` modules into `scripts/`. They are omitted from coverage and mutation like the other vendored copies, and are tested in commondevops.
+- The harness cases are all `github_only`: the calls pull the private ci-python and ci-lint images.
 - CI-024: Scorecard, PyPI publish, secrets-sast, and PR comment jobs skip
   `dependabot[bot]`. Token-free `pins` still runs.
 - Scorecard is **advisory** while the repo is private and `SCORECARD_TOKEN` is
@@ -106,9 +108,9 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 - **Ruff 0.16** default rule set is ~413 rules. Do not drop
   `[tool.ruff.lint] select` until a dedicated cleanup PR enables 0.16 rules
   incrementally.
-- **Zizmor 1.30** `self-repository` is ignored in `.github/config/zizmor.yml`
-  until actionlint accepts `uses: $/...` (rhysd/actionlint#732 unreleased).
-  Do not migrate `uses: ./` to `$/` or `${{ github.repository }}`.
+- **Zizmor** `self-repository` is ignored in `.github/config/zizmor.yml`, so a
+  `uses: ./` call needs no inline ignore comment. The suppression diff
+  rejects an inline ignore without a deviation.
 - Maintainer CI is **push + pull_request + workflow_dispatch** on `devops-ci.yml`
   and Thursday cron on `devops-scheduled.yml` (PDO-WF-001).
 - Self-CI Radon CC cap is **5**, stricter than High floor 8; no deviation.
@@ -130,6 +132,7 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 
 ## Suggested next work
 
+0. Wave 14 order: cppdevops baseline, the `required / aggregate` ruleset check, then the image move to `container-image-pipeline` (3.13.0, PDO-IMG-002, PDO-IMG-003) with a digest write-back release, then PDO-TOOLS/MUT/CAP/LINT/SECRETS (3.14.0) and PDO-SCRIPTS/PKGBUILD (3.15.0).
 1. PDO-IMG-002: the published library rescan stays red. A rebuild from the current DHI digests still has pip's vendored setuptools 70.3.0 and golang.org/x/crypto v0.58.0 in syft and grype (GO-2026-5932). Do not publish 3.10.2 until those are gone.
 2. Callers pin **3.3.1**. Do not cut a second GitHub Release for the digest write-back. Do not move `3.2.3` through `3.3.0`.
 3. braces `GHSA-vfj7-8cjw-p6xm` is ignored through 2027-01-31. There is no
@@ -196,6 +199,8 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
 - 2026-10-23: **3.2.0** pins guardrails 1.12.0, scaffold 1.10.0,
   commondevops 5.4.1, and containerdevops 6.3.0. braces GHSA-vfj7-8cjw-p6xm
   is ignored until 2027-01-31.
+
+*Last updated: 2026-12-22 — 3.12.0. Guardrails and scaffold 1.23.0, commondevops v6.29.0, required job, fixture smoke and harness cases, concurrency groups without the run id, full hash locks.*
 
 *Last updated: 2026-12-20 — `docs/issues.yml` now lists PDO-LINT-001 and PDO-SECRETS-001 (#319, #329), which existed only on GitHub. They are proposals and are not implemented.*
 

@@ -36,12 +36,12 @@ on:
 # CI-025
 permissions: {}
 
+# One group per caller workflow, ref, and directory (CI-058). A run_id key
+# never matches a second run, so the group serialized nothing.
 concurrency:
   group: >-
-    ${{ github.event_name == 'workflow_dispatch'
-        && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-{0}-{1}', github.workflow, github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+    ${{ format('supply-chain-{0}-{1}-{2}', github.workflow, github.ref, inputs.working_directory) }}
+  cancel-in-progress: true
 
 jobs:
   supply-chain:
@@ -52,10 +52,10 @@ jobs:
       actions: read
       packages: read
       security-events: write
-    uses: pirlruc/commondevops/.github/workflows/common-supply-chain.yml@5d8b83da2f8f0c0c1bd894ef920619fe127c033e
+    uses: pirlruc/commondevops/.github/workflows/common-supply-chain.yml@a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
     with:
       blocking: ${{ inputs.blocking }}
       working_directory: ${{ inputs.working_directory }}
       license_deny_list: ${{ inputs.license_deny_list }}
-      scripts_ref: 5d8b83da2f8f0c0c1bd894ef920619fe127c033e
+      scripts_ref: a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
       container_image: ghcr.io/pirlruc/ci-supply-chain@sha256:cceea28e7719138294d11396fa3b9ebdb078d5997de6b4454b9e3f14e33d5133

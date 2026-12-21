@@ -1,0 +1,34 @@
+# Fixture for the python-quality reusable workflow (PDO-REQUIRED-001).
+# Self-CI and the caller harness call the workflow on this project, and it
+# must pass at every strictness level.
+[project]
+name = "fixture-quality"
+version = "0.1.0"
+description = "Fixture for the python-quality reusable workflow"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest==9.1.1", "pytest-cov==7.1.0"]
+
+[build-system]
+requires = ["hatchling==1.29.0"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+exclude-newer = "7 days"
+
+# Own settings, so pytest does not walk up to the pydevops pyproject.toml.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# The workflow runs the pylint of its own environment, which cannot import a
+# src layout package without this.
+[tool.pylint.main]
+source-roots = ["src"]
+
+# Tests use assert. Bandit reads this table only when it exists.
+[tool.bandit]
+exclude_dirs = ["tests"]

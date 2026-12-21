@@ -24,6 +24,12 @@ on:
 
 permissions: {}
 
+# One group per caller workflow, ref, and directory (CI-058).
+concurrency:
+  group: >-
+    ${{ format('python-codeql-{0}-{1}-{2}', github.workflow, github.ref, inputs.working_directory) }}
+  cancel-in-progress: true
+
 jobs:
   analyze:
     if: inputs.run_codeql

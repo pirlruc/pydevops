@@ -5,10 +5,43 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.12.0] - 2026-12-22
+
+### Changed: stricter, can turn a caller red
+
+- `python-quality.yml` has one concurrency group per caller workflow, ref, directory, Python version, and the new `concurrency_suffix` input. A newer push cancels the older run of the same call. A caller that calls the workflow twice in one run for the same directory and Python version passes a different `concurrency_suffix` to each call (CI-058, PDO-CONC-001).
+- `generated_paths` splits on commas, spaces, and line breaks. An entry after a line break used to be ignored; it is now checked, and an absolute path or `..` fails the job (CI-035, PDO-LISTALL-001).
+- An unknown quality phase fails instead of running nothing.
+- The shield phase fails when `semgrep` is not on `PATH`. It no longer installs one from an unhashed spec (CI-039).
+- The DAST job waits for the Compose health checks (`up --wait`), installs Locust from a hash lock, and fails when the report copy or the teardown fails.
+
 ### Added
 
-- `docs/issues.yml` lists the open Epics PDO-LINT-001 and PDO-SECRETS-001 (#319, #329), which existed only on GitHub.
-- Proposal PDO-SCRIPTS-001: a flat-script mode for `python-quality.yml`, so documentation repositories can drop their copied gates and monthly jobs. Issue text only.
+- `concurrency_suffix` input of `python-quality.yml`. Artifact names carry it, cleaned of `/` and other characters an artifact name cannot hold.
+- `fixtures/quality`, a package that passes every gate, and `fixtures/harness/cases.yml` for the commondevops caller harness (PDO-REQUIRED-001).
+- Self-CI calls `python-quality.yml` on the fixture, and one `required` job needs every other job (CI-032).
+- `docs/issues.yml` lists the open Epics PDO-LINT-001 and PDO-SECRETS-001 (#319, #329), which existed only on GitHub, and the Epics filed from earlier reviews.
+- Proposal PDO-SCRIPTS-001: a flat-script mode for `python-quality.yml`. Issue text only.
+
+### Changed
+
+- No `python-quality.yml` job requests `actions: write`, and `devops-coordinates` requests no scope (CI-025). Callers can grant `actions: read` and `packages: read` instead.
+- `common-supply-chain.yml`, `python-release.yml`, and `python-codeql.yml` have a concurrency group without the run id (CI-058).
+- The ci-lint job image is the 6.22.0 digest.
+- Self-CI uses commondevops v6.29.0: `ops-repo-ci` (workflow lint, docs, secrets, Scorecard, workflow policy), the suppression diff, scaffold verify, and CodeQL. The weekly workflow uses the security orchestrator, which rescans the images of the newest release instead of a fixed 3.10.1 digest (CI-029).
+- `scripts/check-ci-local.sh` runs the commondevops jobs of `devops-ci.yml` with the pinned version (`scripts/run-ops-local.sh`), the scripts package gates, and the hash-lock installs.
+- Guardrails and github-scaffold 1.23.0. The vendored Python profile has `mutation_score_min`.
+
+### Fixed
+
+- The mutmut lock pins every transitive package with hashes. The weekly mutation job could not install since 3.11.0 (CI-039).
+- filelock 4.6.0 in `uv.lock` and both ci-python requirement locks (Dependabot alerts on 4.2.x).
+- `release-digests` runs only after both publish jobs succeed, and says so in its condition (CI-071). The self-CI security aggregates, which ignored some results, are replaced by the `required` job.
+
+### Removed
+
+- The unused zizmor and semgrep requirement files and their Dependabot entries, `scripts/check-ci-docker.sh`, and `scripts/ci-steps.sh`.
+- The SARIF upload steps of the shield action. The job has no `security-events` scope, so they never uploaded.
 
 ## [3.11.4] - 2026-12-16
 

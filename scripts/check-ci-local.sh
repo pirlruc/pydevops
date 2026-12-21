@@ -1,74 +1,48 @@
 #!/bin/sh
-# Local CI parity for pydevops (CI-008 / CMN-WF-004).
-# POSIX sh — Alpine ci-lint has no bash.
+# Local CI (CI-008). Runs the gates of devops-ci.yml on this machine before a
+# push. run-ops-local.sh runs the commondevops jobs with the version that the
+# workflow pins, and names each job that only GitHub can run.
 #
-# Host PATH tools preferred; missing tools deferred to check-ci-docker.sh.
-#
-# Usage:
-#   sh scripts/check-ci-local.sh
-#   sh scripts/check-ci-local.sh --no-docker
+# Usage: sh scripts/check-ci-local.sh
 set -eu
+cd "$(dirname "$0")/.."
 
-SCRIPT_DIR="$(dirname "$0")"
-SCRIPT_DIR="$(cd "${SCRIPT_DIR}" && pwd)"
-ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-cd "${ROOT}"
+echo "==> agent instructions"
+uv run --no-project --python 3.13 --with pyyaml==6.0.3 python \
+    .github/scaffold/scripts/render-agent-instructions.py --check --budget
+echo "==> one commondevops pin (CI-034)"
+if [ "$(grep -rhoE 'pirlruc/commondevops/[^@]+@[0-9a-f]{40}' .github/workflows | sed 's/.*@//' | sort -u | wc -l)" -ne 1 ]; then
+    echo "error: the workflows pin more than one commondevops version" >&2
+    exit 1
+fi
+echo "==> submodule pins (SC-DEP-004)"
+sh scripts/check-submodule-pins.sh
+echo "==> vendored thresholds"
+bash scripts/check-threshold-drift.sh
 
-# shellcheck source=scripts/ci-steps.sh
-. "${SCRIPT_DIR}/ci-steps.sh"
-
-USE_DOCKER=1
-for arg in "$@"; do
-    if [ "${arg}" = "--no-docker" ]; then
-        USE_DOCKER=0
-    fi
+echo "==> hash locks install whole (CI-039)"
+# A lock that misses a transitive pin fails only here or on the next schedule.
+for lock in .github/dependencies/mutmut/requirements.txt .github/dependencies/dast-python/requirements.txt; do
+    venv="$(mktemp -d)"
+    uv venv -q --python 3.13 "${venv}"
+    uv pip install -q --dry-run --python "${venv}/bin/python" --require-hashes -r "${lock}"
+    rm -rf "${venv}"
 done
 
-DOCKER_STEPS=""
-EXECUTED=""
-MISSING=""
+echo "==> scripts package (pytest, pylint, interrogate)"
+uv sync --quiet --locked
+uv run pytest -q
+uv run pylint scripts
+FAIL_UNDER="$(PYTHONPATH=. uv run python -c 'from pathlib import Path; from scripts.org_thresholds import load_python_floors; print(int(load_python_floors(Path("."))["doc_coverage"]))')"
+uv run interrogate scripts --fail-under "${FAIL_UNDER}" --quiet
+uv run python scripts/export_quality_tools_requirements.py
+git diff --exit-code -- .github/dependencies/quality-tools/requirements.txt
+uv run python scripts/github_actions_pins.py --check
 
-queue_docker() {
-    name="$1"
-    echo "→ ${name} missing on host; queue Docker"
-    DOCKER_STEPS="${DOCKER_STEPS} ${name}"
-    MISSING="${MISSING} ${name}"
-}
+echo "==> fixture tests"
+(cd fixtures/quality && uv run --quiet --locked pytest -q)
 
-run_or_queue() {
-    name="$1"
-    echo "==> ${name}"
-    if command -v "${name}" >/dev/null 2>&1; then
-        echo "→ ${name} (host)"
-        dispatch_ci_step "${name}"
-        EXECUTED="${EXECUTED} ${name}"
-        return 0
-    fi
-    queue_docker "${name}"
-}
-
-echo "==> threshold drift"
-sh "${SCRIPT_DIR}/check-threshold-drift.sh"
-echo "==> submodule pins"
-sh "${SCRIPT_DIR}/check-submodule-pins.sh"
-
-run_or_queue actionlint
-run_or_queue shellcheck
-run_or_queue hadolint
-run_or_queue zizmor
-run_or_queue yamllint
-
-echo "==> markdown links"
-python3 "${SCRIPT_DIR}/lint-doc-links.py"
-
-if [ -n "${DOCKER_STEPS}" ]; then
-    if [ "${USE_DOCKER}" = "1" ]; then
-        # shellcheck disable=SC2086
-        PYDEVOPS_DOCKER_STEPS="${DOCKER_STEPS}" sh "${SCRIPT_DIR}/check-ci-docker.sh"
-    else
-        echo "error: --no-docker set but tools missing on host:${MISSING}" >&2
-        exit 1
-    fi
-fi
-
-echo "Local CI parity finished. Host tools:${EXECUTED:- none}"
+# ci-scripts and threshold-drift ran above; the local runner has no token for
+# the private guardrails. smoke runs python-quality in the private ci-python
+# image: run scripts/check-consumer-quality.sh fixtures/quality for it.
+sh scripts/run-ops-local.sh .github/workflows/devops-ci.yml --skip ci-scripts smoke threshold-drift

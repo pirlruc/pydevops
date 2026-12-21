@@ -11,3 +11,4 @@ min_maintainability_index: 40     # PY-CPLX-002
 avg_maintainability_index: 60     # PY-CPLX-002
 pr_size_soft_limit_lines: 500     # PY-DELIV-001
 lint_exception_max_days: 14       # PY-QUAL-001
+mutation_score_min: 70            # PY-TEST-005

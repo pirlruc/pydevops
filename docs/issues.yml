@@ -1404,7 +1404,7 @@ milestones:
           verification:
           - The self-CI calls it with both fixtures
       - id: PDO-CONC-001
-        status: open
+        status: done
         title: Give each reusable workflow its own concurrency group without the run id
         decision: In the context of a caller that runs several Python workflows, facing one group for all calls
           of a run, we decided to name the workflow and a value of the call in the group, to achieve calls that
@@ -1421,7 +1421,7 @@ milestones:
         - CI-058
         tasks:
         - id: PDO-CONC-001-T1
-          status: open
+          status: done
           title: Change the groups
           instructions:
             files:
@@ -1453,7 +1453,7 @@ milestones:
         - CI-044
         tasks:
         - id: PDO-REQUIRED-001-T1
-          status: open
+          status: done
           title: Add the required job
           instructions:
             files:
@@ -1469,7 +1469,7 @@ milestones:
           verification:
           - caller_harness.py push of commondevops v6.29.0 ends with a green verdict
       - id: PDO-LISTALL-001
-        status: open
+        status: done
         title: Read every line of a list input
         decision: In the context of list inputs of the reusable workflows, facing shell code that reads only
           up to the first line break, we decided to read each list whole, to achieve a green job that checked
@@ -1489,7 +1489,7 @@ milestones:
         - CI-035
         tasks:
         - id: PDO-LISTALL-001-T1
-          status: open
+          status: done
           title: Read each list whole
           instructions:
             files:
@@ -1498,7 +1498,7 @@ milestones:
           verification:
           - The local CI passes
       - id: PDO-GATEFIX-001
-        status: open
+        status: done
         title: Make the scheduled and quality jobs check what they claim
         decision: In the context of the pydevops self-CI and the python-quality reusable, facing a mutation
           gate that cannot install, aggregate jobs that ignore skipped needs, write permissions no step uses,
@@ -1526,7 +1526,7 @@ milestones:
         - PY-TEST-005
         tasks:
         - id: PDO-GATEFIX-001-T1
-          status: open
+          status: done
           title: Fix the mutmut lock, the aggregates, the permissions and the DAST start
           instructions:
             files:
@@ -1636,7 +1636,7 @@ milestones:
           - CI-062
         tasks:
           - id: PDO-WAVE6-001-T1
-            status: open
+            status: done
             title: Re-pin commondevops callers and literal scripts_ref to v6.29.0
             instructions:
               files:
@@ -1669,7 +1669,7 @@ milestones:
             guardrail_refs:
               - CI-034
           - id: PDO-WAVE6-001-T3
-            status: open
+            status: done
             title: Remove deprecated scripts_ref from ci-python-image release-digests
             instructions:
               files:
