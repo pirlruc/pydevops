@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 # Run quality tools against the app checkout; write artifacts under QUALITY_OUTPUT_DIR.
-# QUALITY_PHASES: comma-separated static,security,test or "all" (default) for everything.
+# QUALITY_PHASES: static, security, test, or "all" (default) for everything.
+# List inputs split on commas, spaces, and line breaks alike (PDO-LISTALL-001).
 set -euo pipefail
+
+# split_list VALUE: print each entry of VALUE on its own line. A here-string
+# read stops at the first line break, so it cannot read a list (CI-035).
+split_list() {
+    printf '%s\n' "$1" | tr ', \t\r' '[\n*4]' | sed '/^$/d'
+}
 
 APP_DIR="${APP_DIR:-.}"
 DEVOPS_DIR="${DEVOPS_DIR:-.devops}"
@@ -38,13 +45,10 @@ IGNORE_PYLINT="${IGNORE_PYLINT:-\\.devops}"
 # scripts/** is the top-level tooling directory. A package named scripts is scanned.
 RUFF_EXCL="${RUFF_EXCLUDE:-.devops,.git,.venv,__pycache__,htmlcov,dist,build,scripts/**,.github}"
 PYTEST_IGNORE="${PYTEST_IGNORE:-.devops}"
-IFS=',' read -ra RUFF_EXCL_ITEMS <<<"$RUFF_EXCL"
+mapfile -t RUFF_EXCL_ITEMS < <(split_list "$RUFF_EXCL")
 RUFF_EXCLUDE_ARGS=()
 for _pat in "${RUFF_EXCL_ITEMS[@]}"; do
-    _trimmed="${_pat// /}"
-    if [[ -n "$_trimmed" ]]; then
-        RUFF_EXCLUDE_ARGS+=(--exclude "$_trimmed")
-    fi
+    RUFF_EXCLUDE_ARGS+=(--exclude "$_pat")
 done
 
 # GENERATED_PATHS is comma-separated, relative to the app root. Those trees
@@ -53,7 +57,7 @@ GEN_PATHS=()
 GEN_RE=""
 GEN_RADON=""
 if [[ -n "${GENERATED_PATHS:-}" ]]; then
-    IFS=',' read -ra _gen_items <<<"${GENERATED_PATHS}"
+    mapfile -t _gen_items < <(split_list "${GENERATED_PATHS}")
     for _gen in "${_gen_items[@]}"; do
         _gen="${_gen#"${_gen%%[![:space:]]*}"}"
         _gen="${_gen%"${_gen##*[![:space:]]}"}"
@@ -92,27 +96,31 @@ if [[ -n "${GEN_RADON}" ]]; then
     RADON_EXCLUDE="${RADON_EXCLUDE},${GEN_RADON}"
 fi
 
-# shellcheck disable=SC2155
 QUALITY_PHASES_RAW="${QUALITY_PHASES:-all}"
-_phases_norm=$(echo "${QUALITY_PHASES_RAW}" | tr '[:upper:]' '[:lower:]' | tr -d ' ')
+mapfile -t _parts < <(split_list "${QUALITY_PHASES_RAW}" | tr '[:upper:]' '[:lower:]')
 
 want_static=0
 want_security=0
 want_test=0
-if [[ -z "${_phases_norm}" ]] || [[ "${_phases_norm}" == "all" ]]; then
-    want_static=1
-    want_security=1
-    want_test=1
-else
-    IFS=',' read -ra _parts <<<"${_phases_norm}"
-    for p in "${_parts[@]}"; do
-        case "${p// /}" in
-        static) want_static=1 ;;
-        security) want_security=1 ;;
-        test) want_test=1 ;;
-        esac
-    done
+if [[ "${#_parts[@]}" -eq 0 ]]; then
+    _parts=(all)
 fi
+for p in "${_parts[@]}"; do
+    case "${p}" in
+    all)
+        want_static=1
+        want_security=1
+        want_test=1
+        ;;
+    static) want_static=1 ;;
+    security) want_security=1 ;;
+    test) want_test=1 ;;
+    *)
+        echo "unknown quality phase: ${p}" >&2
+        exit 1
+        ;;
+    esac
+done
 
 if [[ "${want_static}" == "1" ]]; then
     # CLOC (SLOC / comment lines for metrics)
