@@ -3,13 +3,13 @@
 # No HEALTHCHECK. kics-scan disable=b03a748a-542d-44f4-bb86-9199ab4fd2d5
 # Base tag in a comment for DOCKER-BUILD-003: dhi.io/python:3.13-debian13-dev
 
-FROM dhi.io/node:24-debian13-dev@sha256:96e25a7d16cd1dff155387709b78bf6fc3d97fe229bd0ee776c569b7908a9b3f AS jscpd
+FROM dhi.io/node:24-debian13-dev@sha256:b9990c7e1497a64a023bd19e879fe7b7756b6677e96519187d391c528223d6e6 AS jscpd
 WORKDIR /opt/jscpd
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 
-FROM dhi.io/python:3.13-debian13-dev@sha256:7cf7dea69d646294bbb1c69239a544ac17bf8da851a16bedf43871901c9dcbc1 AS quality
-COPY --from=dhi.io/uv:0-debian13@sha256:3003d7cdef643ab3a535dd4cfd29f56917750c378c1eb7c41fe20e30444e5bd2 \
+FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647 AS quality
+COPY --from=dhi.io/uv:0-debian13@sha256:e1409c5a487d0b44b55776aa1f69984ab7751f6b414d589a6f2ff59bb943c82f \
   /uv /usr/local/bin/uv
 COPY requirements.txt /tmp/requirements.txt
 RUN /usr/local/bin/uv venv /opt/quality --python /usr/bin/python3 \
@@ -17,7 +17,7 @@ RUN /usr/local/bin/uv venv /opt/quality --python /usr/bin/python3 \
       -r /tmp/requirements.txt \
  && rm -f /tmp/requirements.txt
 
-FROM dhi.io/python:3.13-debian13-dev@sha256:7cf7dea69d646294bbb1c69239a544ac17bf8da851a16bedf43871901c9dcbc1
+FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647
 
 LABEL org.opencontainers.image.title="ci-python" \
       org.opencontainers.image.description="Python quality toolchain: uv, quality CLIs, jscpd, syft, grype, cloc, jq. Debian 13. Non-root 1000:1000, linux/amd64." \
@@ -48,11 +48,11 @@ RUN apt-get update \
       /usr/share/python-wheels/pip-*.whl \
       /usr/bin/pip /usr/bin/pip3
 
-COPY --from=dhi.io/syft:1-debian13@sha256:592be9e9fb223f5bd3f175bba8f9191847b065cc97e03998cd3944c315b29128 \
+COPY --from=dhi.io/syft:1-debian13@sha256:1442dea43a43ef87792cc78e39f2edf1ff0924df0765b0a71847a93f8f613af2 \
   /usr/bin/syft /usr/local/bin/syft
-COPY --from=dhi.io/grype:0-debian13@sha256:aa59b66b65c0cc54f094cd35614b203288477bc5d4d256be003b00a96a473925 \
+COPY --from=dhi.io/grype:0-debian13@sha256:ff054f8bcdeef62bdffd0d618d5758fda8eba72304ca6f6634c637d8a4b5e1d3 \
   /usr/bin/grype /usr/local/bin/grype
-COPY --from=dhi.io/node:24-debian13-dev@sha256:96e25a7d16cd1dff155387709b78bf6fc3d97fe229bd0ee776c569b7908a9b3f \
+COPY --from=dhi.io/node:24-debian13-dev@sha256:b9990c7e1497a64a023bd19e879fe7b7756b6677e96519187d391c528223d6e6 \
   /usr/bin/node /usr/local/bin/node
 COPY --from=jscpd --chown=1000:1000 /opt/jscpd /opt/jscpd
 COPY --from=quality --chown=1000:1000 /opt/quality /opt/quality
