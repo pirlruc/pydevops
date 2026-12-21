@@ -5,9 +5,9 @@ paths: roles/**,**/playbooks/**
 disable-model-invocation: true
 ---
 
-<!-- Generated from .cursor/rules by scripts/render-agent-instructions.py. Edit the .mdc files, then re-run that script. -->
+<!-- Generated from .cursor/ by scripts/render-agent-instructions.py. Edit the source under .cursor/, then re-run that script. -->
 
-Cursor applies the matching `.cursor/rules` file by glob and does not auto-invoke this skill. Other agents should follow this skill when the description matches.
+Cursor applies the matching `.cursor/rules` file by glob and does not auto-invoke this skill. Antigravity follows it when the description matches. Claude Code reads `.claude/rules/` instead.
 
 # Ansible roles
 
@@ -17,3 +17,4 @@ Org principles live in `docs/guardrails/ansible/` (`ANSIBLE-*`).
 2. Secrets are hashes, Vault, SOPS with Age, or runtime lookups. Not plaintext (ANSIBLE-SEC-001).
 3. A secret task argument sets `no_log` (ANSIBLE-SEC-002).
 4. YAML for playbooks and roles passes yamllint (ANSIBLE-LINT-002). There is no separate YAML pack.
+5. Review a play with `ansible-playbook --check --diff` before it mutates (ANSIBLE-TEST-003).

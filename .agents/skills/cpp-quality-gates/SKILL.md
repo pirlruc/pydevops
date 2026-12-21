@@ -1,13 +1,13 @@
 ---
 name: cpp-quality-gates
-description: 'Prove CPP-* quality gates still hold before finishing C++ edits. Use when editing files that match: **/*.{h,hh,hpp,hxx,c,cc,cpp,cxx},**/CMakeLists.txt,**/*.cmake,**/.clang-tidy.'
-paths: '**/*.{h,hh,hpp,hxx,c,cc,cpp,cxx},**/CMakeLists.txt,**/*.cmake,**/.clang-tidy'
+description: 'Prove CPP-* quality gates still hold before finishing C++ edits. Use when editing files that match: **/*.{h,hh,hpp,hxx,c,cc,cpp,cxx},**/CMakeLists.txt,**/*.cmake,**/.clang-tidy,!**/build/**,!**/third_party/**.'
+paths: '**/*.{h,hh,hpp,hxx,c,cc,cpp,cxx},**/CMakeLists.txt,**/*.cmake,**/.clang-tidy,!**/build/**,!**/third_party/**'
 disable-model-invocation: true
 ---
 
-<!-- Generated from .cursor/rules by scripts/render-agent-instructions.py. Edit the .mdc files, then re-run that script. -->
+<!-- Generated from .cursor/ by scripts/render-agent-instructions.py. Edit the source under .cursor/, then re-run that script. -->
 
-Cursor applies the matching `.cursor/rules` file by glob and does not auto-invoke this skill. Other agents should follow this skill when the description matches.
+Cursor applies the matching `.cursor/rules` file by glob and does not auto-invoke this skill. Antigravity follows it when the description matches. Claude Code reads `.claude/rules/` instead.
 
 # C++ quality gates
 

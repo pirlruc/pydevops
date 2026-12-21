@@ -1,33 +1,28 @@
 #!/bin/sh
-# SC-DEP-004: gitlink SHA must equal the peeled annotated tag named in this file.
-# Fail closed when either gitlink drifts from the documented bootstrap ref.
+# SC-DEP-004: gitlink SHA must equal the peeled annotated tag named here.
+# Token-free so a Dependabot gitsubmodule pull request fails closed on an untagged tip.
 set -eu
 
 ROOT="$(git rev-parse --show-toplevel)"
 cd "${ROOT}"
 
-# Peeled commits for annotated tags guardrails 1.15.0 and github-scaffold 1.12.0.
-# methodologies is not a submodule here; decision links cite methodologies 1.11.0.
-GR_TAG="1.17.1"
-GR_EXPECT="8508e93691aa3c4f769ecc215ddc83ecf26e70b2"
-SC_TAG="1.14.2"
-SC_EXPECT="615dbbcbe906d62a29e4f4e4118cb94cb119f5a5"
+# Peeled commit for annotated tag guardrails 1.23.0.
+GR_TAG="1.23.0"
+GR_EXPECT="dbf920f7bdf22f763221895a05be995aa1bb6bc5"
 
 gr="$(git rev-parse 'HEAD:docs/guardrails')"
-sc="$(git rev-parse 'HEAD:.github/scaffold')"
-
-status=0
 if [ "${gr}" != "${GR_EXPECT}" ]; then
-    echo "SC-DEP-004: docs/guardrails gitlink ${gr} != ${GR_TAG} ${GR_EXPECT}" >&2
-    status=1
-fi
-if [ "${sc}" != "${SC_EXPECT}" ]; then
-    echo "SC-DEP-004: .github/scaffold gitlink ${sc} != ${SC_TAG} ${SC_EXPECT}" >&2
-    status=1
-fi
-if [ "${status}" -ne 0 ]; then
-    exit 1
+	echo "SC-DEP-004: docs/guardrails gitlink ${gr} != ${GR_TAG} ${GR_EXPECT}" >&2
+	exit 1
 fi
 
 echo "SC-DEP-004: docs/guardrails @ ${GR_TAG} (${GR_EXPECT})"
-echo "SC-DEP-004: .github/scaffold @ ${SC_TAG} (${SC_EXPECT})"
+
+if [ -f scripts/setup-library-submodules.sh ]; then
+	default="$(grep -E '^GUARDRAILS_REF=' scripts/setup-library-submodules.sh | sed 's/.*:-\([^}]*\)}.*/\1/')"
+	if [ "${default}" != "${GR_TAG}" ]; then
+		echo "SC-DEP-004: GUARDRAILS_REF default ${default} != ${GR_TAG}" >&2
+		exit 1
+	fi
+	echo "SC-DEP-004: GUARDRAILS_REF default ${default}"
+fi
