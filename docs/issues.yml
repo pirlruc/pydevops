@@ -2022,7 +2022,7 @@ milestones:
             guardrail_refs:
               - CI-034
       - id: PDO-IMGGUARD-001
-        status: open
+        status: done
         title: Block a Dependabot change to the image folder until it is built
         decision: >-
           In the context of the ci-python image, whose build needs secrets that a
@@ -2046,7 +2046,7 @@ milestones:
           - DOCKER-BUILD-006
         tasks:
           - id: PDO-IMGGUARD-001-T1
-            status: open
+            status: done
             title: Pin commondevops v6.30.0 and call common-image-guard
             instructions:
               files:
