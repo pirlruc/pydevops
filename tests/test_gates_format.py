@@ -110,3 +110,4 @@ def test_config_without_a_project_file_still_selects(tmp_path: Path) -> None:
     text = (tmp_path / 'ruff-qaas.toml').read_text(encoding='utf-8')
     assert '["E", "F", "D"]' in text
     assert 'convention = "numpy"' in text
+

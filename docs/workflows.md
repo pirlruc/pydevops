@@ -114,6 +114,8 @@ GitHub Releases are **`python-release.yml`**, not this workflow. A caller grants
 | `generated_paths`     | string  | no       | empty                   | Generated trees separated by commas, spaces, or line breaks, relative to `working_directory`. Ruff, pylint, mypy, radon, pydoclint, interrogate, and bandit skip them. Hand-written code is not a generated path. The top-level `scripts` directory is already skipped; a package named `scripts` is scanned. |
 | `vulture_deptry_gate` | boolean | no      | `false`                 | Fail on dead code (vulture) and on an unused, missing, or transitive dependency (deptry) (PY-QUAL-003). `[tool.vulture]` and `[tool.deptry]` in `pyproject.toml` configure them. A missing report fails closed. Needs a ci-python image from 3.14.0, which pydevops 3.14.1 pins. |
 | `hypothesis_profile`  | string  | no       | empty                   | Hypothesis profile for pytest (`--hypothesis-profile`). It must be registered in `tests/conftest.py` with `derandomize=True`, or the gate fails (PY-TEST-004). |
+| `typecheck_strict`    | boolean | no       | `true`                  | Pass `--strict` to mypy (PY-RUN-005). The default was `false` before 3.19.0. Set `false` only for a recorded deviation. The exit code is always blocking (PDO-STRICT-001). |
+| `license_allow_list`  | string  | no       | `[]`                    | JSON array of SPDX allow-list patterns (SC-LIC-001). A license that matches none fails. Empty keeps the deny list only. |
 | `concurrency_suffix`  | string  | no       | empty                   | Tells apart two calls for one directory and Python version in one caller run (CI-058). It is part of the concurrency group, and of every artifact name after `/` and other characters are replaced by `-`. |
 | `docker_compose_file` | string  | no       | `docker-compose.yml`    | Used when `enable_dast` is true                                                                                                                                                                                          |
 | `dast_target_url`     | string  | no       | `http://localhost:8080` | ZAP / Locust target                                                                                                                                                                                                      |
@@ -192,6 +194,16 @@ The reusable workflow’s jobs then add only the scopes listed above. If your or
 maximum token policy, ensure it allows at least those scopes for the jobs that run.
 
 ______________________________________________________________________
+
+## `python-codeql.yml`
+
+CodeQL analysis of a caller's Python code. It uploads SARIF when it runs.
+
+| Input | Type | Required | Default | Notes |
+| --- | --- | --- | --- | --- |
+| `working_directory` | string | no | `.` | Directory that contains the Python sources |
+| `queries` | string | no | `security-extended` | CodeQL query suite |
+| `run_codeql` | boolean | no | `true` | A private repository without code scanning sets this `false`, and the job is skipped |
 
 ## `python-mutation.yml`
 
