@@ -41,6 +41,8 @@ def tmp_out(tmp_path: Path) -> Path:
     (d / 'interrogate.txt').write_text('TOTAL COVERAGE: 100%\n', encoding='utf-8')
     (d / 'pydoclint.txt').write_text('', encoding='utf-8')
     (d / 'ruff.json').write_text('[]', encoding='utf-8')
+    (d / 'ruff_format.txt').write_text('2 files already formatted\n', encoding='utf-8')
+    (d / 'ruff_format.exit').write_text('0\n', encoding='utf-8')
     (d / 'pip_audit.json').write_text('[]', encoding='utf-8')
     (d / 'grype.json').write_text(json.dumps({'matches': []}), encoding='utf-8')
     (d / 'gitleaks.json').write_text('[]', encoding='utf-8')

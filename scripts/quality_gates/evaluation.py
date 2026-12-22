@@ -31,6 +31,7 @@ from scripts.quality_gates.gates_docstrings import (
     gate_docstring_coverage,
     gate_docstring_issue_rate,
 )
+from scripts.quality_gates.gates_format import gate_ruff_format
 from scripts.quality_gates.gates_hygiene import gate_hypothesis_profile, gate_vulture_deptry
 from scripts.quality_gates.gates_mypy import gate_mypy
 from scripts.quality_gates.gates_security import (
@@ -145,6 +146,7 @@ def _docs_and_security(
     _extend(rows, failures, gate_vulnerabilities(root, thresholds))
     _extend(rows, failures, gate_gitleaks(root))
     _extend(rows, failures, gate_semgrep(root, strictness))
+    _extend(rows, failures, gate_ruff_format(root))
     _extend(rows, failures, gate_vulture_deptry(root))
     _extend(rows, failures, gate_hypothesis_profile(root))
 

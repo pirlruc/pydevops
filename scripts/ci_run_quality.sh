@@ -141,12 +141,16 @@ if [[ "${want_static}" == "1" ]]; then
         :
     elif command -v ruff >/dev/null 2>&1; then
         ruff check . "${RUFF_EXCLUDE_ARGS[@]}" --output-format=json >"$OUT/ruff.json" 2>"$OUT/ruff.stderr" || true
-        ruff format --check . "${RUFF_EXCLUDE_ARGS[@]}" >"$OUT/ruff_format.txt" 2>&1 || true
+        _fmt=0
+        ruff format --check . "${RUFF_EXCLUDE_ARGS[@]}" >"$OUT/ruff_format.txt" 2>&1 || _fmt=$?
+        echo "${_fmt}" >"$OUT/ruff_format.exit"
     else
         if [[ "${_high}" == "1" ]]; then
-            rm -f "$OUT/ruff.json"
+            rm -f "$OUT/ruff.json" "$OUT/ruff_format.txt" "$OUT/ruff_format.exit"
         else
             echo '[]' >"$OUT/ruff.json"
+            : >"$OUT/ruff_format.txt"
+            echo 0 >"$OUT/ruff_format.exit"
         fi
     fi
 
