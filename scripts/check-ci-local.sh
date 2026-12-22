@@ -26,7 +26,7 @@ echo "==> hash locks install whole (CI-039)"
 venv="$(mktemp -d)"
 uv venv -q --python 3.13 "${venv}"
 for lock in .github/dependencies/dast-python/requirements.txt .github/dependencies/cyclonedx/requirements.txt; do
-  uv pip install -q --dry-run --python "${venv}/bin/python" --require-hashes -r "${lock}"
+    uv pip install -q --dry-run --python "${venv}/bin/python" --require-hashes -r "${lock}"
 done
 rm -rf "${venv}"
 
