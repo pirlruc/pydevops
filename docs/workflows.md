@@ -79,19 +79,19 @@ GitHub Releases are **`python-release.yml`**, not this workflow. A caller grants
 
 **`GITHUB_TOKEN` scopes (by job)**
 
-| Job                                                                        | `contents`  | `actions` | `security-events` | `pull-requests` |
-| -------------------------------------------------------------------------- | ----------- | --------- | ----------------- | --------------- |
-| `devops-coordinates`                                                       | *(default)* | —         | —                 | —               |
-| `quality-shield`                                                           | read        | write     | write             | —               |
-| `quality-static`, `quality-supply-chain`, `quality-test`, `quality-report` | read        | write     | —                 | —               |
-| `pr-quality-comment`                                                       | read        | read      | —                 | write           |
-| `quality-dast`                                                             | read        | write     | —                 | —               |
+| Job | `contents` | `packages` | `actions` | `pull-requests` |
+| --- | --- | --- | --- | --- |
+| `devops-coordinates` | — | — | — | — |
+| `quality-shield`, `quality-static`, `quality-supply-chain`, `quality-test` | read | read | — | — |
+| `quality-report`, `quality-dast` | read | — | — | — |
+| `pr-quality-comment` | read | — | read | write |
 
-- **`devops-coordinates`** — no explicit `permissions` block; resolves `devops_repository` /
-  inputs (no checkout in that job).
-- **`actions: write`** — upload/download workflow artifacts.
-- **`security-events: write`** — upload SARIF (Gitleaks, Semgrep) on the shield job when code
-  scanning is available.
+- **`devops-coordinates`** — `permissions: {}`. It resolves `devops_repository` and the
+  Python versions from the inputs, with no checkout and no API call.
+- **`packages: read`** — pull the private ci-python and ci-lint images.
+- Artifact upload, download, and the uv cache use the runtime token, so no job requests
+  `actions: write` (CI-025). Nothing is uploaded to code scanning, so no job requests
+  `security-events`.
 - **`pull-requests: write`** — post the summary comment (same-repo PRs only; fork PRs skip).
 
 **Inputs (`workflow_call`)**
@@ -112,7 +112,8 @@ GitHub Releases are **`python-release.yml`**, not this workflow. A caller grants
 | `uv_workspace`        | boolean | no       | `false`                 | When true, install with `uv sync --all-packages --all-extras --frozen`                                                                                                                                                   |
 | `test_compose_file`   | string  | no       | empty                   | Compose file started before tests. Mounts the runner Docker socket and uses the host network only when set                                                                                                              |
 | `test_compose_services` | string | no      | empty                   | Space-separated service names. Empty starts every service in the file                                                                                                                                                    |
-| `generated_paths`     | string  | no       | empty                   | Comma-separated generated trees, relative to `working_directory`. Ruff, pylint, mypy, radon, pydoclint, interrogate, and bandit skip them. Hand-written code is not a generated path. The top-level `scripts` directory is already skipped; a package named `scripts` is scanned. |
+| `generated_paths`     | string  | no       | empty                   | Generated trees separated by commas, spaces, or line breaks, relative to `working_directory`. Ruff, pylint, mypy, radon, pydoclint, interrogate, and bandit skip them. Hand-written code is not a generated path. The top-level `scripts` directory is already skipped; a package named `scripts` is scanned. |
+| `concurrency_suffix`  | string  | no       | empty                   | Tells apart two calls for one directory and Python version in one caller run (CI-058). It is part of the concurrency group, and of every artifact name after `/` and other characters are replaced by `-`. |
 | `docker_compose_file` | string  | no       | `docker-compose.yml`    | Used when `enable_dast` is true                                                                                                                                                                                          |
 | `dast_target_url`     | string  | no       | `http://localhost:8080` | ZAP / Locust target                                                                                                                                                                                                      |
 
@@ -162,7 +163,7 @@ permissions: {}
 
 jobs:
   python-quality:
-    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@3.11.0
+    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@3.12.0
     with: { ... }
     secrets:
       caller_pat: ${{ secrets.caller_pat }}
@@ -272,5 +273,7 @@ uv sync && uv run pytest && uv run mypy src scripts
 sh scripts/check-ci-local.sh
 ```
 
-Host PATH tools run first; missing actionlint/shellcheck/hadolint/zizmor/yamllint go to
-digest-pinned `ci-lint` via `scripts/check-ci-docker.sh` (CMN-WF-004).
+The script runs the scripts package gates and the hash-lock installs on the host, then
+`scripts/run-ops-local.sh` runs the commondevops jobs of `devops-ci.yml` with the pinned
+version, in its images. The smoke call of `python-quality` needs the private ci-python
+image: `sh scripts/check-consumer-quality.sh fixtures/quality` runs its script there.

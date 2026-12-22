@@ -1,4 +1,0 @@
-# zizmor for devops-ci.yml / devops-scheduled.yml. Dependabot: pip, /.github/dependencies/zizmor
-# Exact pin (SC-DEP). self-repository ignored via .github/config/zizmor.yml until
-# actionlint accepts uses: $/... (rhysd/actionlint#732).
-zizmor==1.30.1

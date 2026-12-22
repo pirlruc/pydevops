@@ -5,9 +5,8 @@ requires = ["hatchling"]
 # Pin quality CLI versions here. Regenerate:
 # bash scripts/export_pinned_requirements.sh
 #
-# Semgrep and Locust are *not* in this lockfile: semgrep requires tomli~=2.0.1 while
-# pip-audit>=2.10 needs tomli>=2.2.1 — same resolution graph is impossible. Their pins
-# live in .github/dependencies/semgrep/requirements.txt and dast-python/requirements.txt.
+# Semgrep comes from the ci-lint image. Locust is not in this lockfile: it has its own
+# hash lock in .github/dependencies/dast-python, installed in a separate venv for DAST.
 [dependency-groups]
 dev = [
     {include-group = "quality-tools"},
@@ -61,6 +60,14 @@ omit = [
     "tests/*",
     "scripts/lint-doc-links.py",
     "scripts/validate-yaml.py",
+    # Vendored by the scaffold sync and tested in commondevops.
+    "scripts/check_suppressions.py",
+    "scripts/suppression_diff.py",
+    "scripts/suppression_gates.py",
+    "scripts/suppression_markers.py",
+    "scripts/suppression_parse.py",
+    "scripts/suppression_patterns.py",
+    "scripts/suppression_rules.py",
 ]
 source = ["scripts", "src/devops_quality"]
 
@@ -119,9 +126,6 @@ quote-style = "single"
 
 [tool.uv]
 exclude-newer = "7 days"
-# CVE-2026-115586 is fixed in virtualenv 21.14.13 (uploaded 2026-10-22),
-# which is still inside the 7-day window. Drop this override after 2026-10-30.
-exclude-newer-package = { virtualenv = "2026-10-23T00:00:00Z" }
 default-groups = ["dev", "scripts"]
 
 [tool.mutmut]
@@ -131,6 +135,13 @@ source_paths = ["scripts"]
 do_not_mutate = [
   "scripts/lint-doc-links.py",
   "scripts/validate-yaml.py",
+  "scripts/check_suppressions.py",
+  "scripts/suppression_diff.py",
+  "scripts/suppression_gates.py",
+  "scripts/suppression_markers.py",
+  "scripts/suppression_parse.py",
+  "scripts/suppression_patterns.py",
+  "scripts/suppression_rules.py",
 ]
 pytest_add_cli_args = ["-c", "mutmut_pytest.ini", "-p", "no:cov"]
 also_copy = ["mutmut_pytest.ini", "scripts", "src"]

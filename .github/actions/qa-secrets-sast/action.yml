@@ -1,9 +1,9 @@
 ---
 name: Secrets scan and static pattern analysis
 description: >
-  Shield phase: find leaked credentials, upload SARIF to GitHub code scanning, and
-  enforce
-  static rules on Python. Expects the application at workspace root and DevOps at
+  Shield phase: find leaked credentials and write Semgrep SARIF for the quality
+  gates. The job has no security-events permission, so nothing is uploaded to code
+  scanning (CI-042). Expects the application at workspace root and DevOps at
   devops-checkout-path.
 inputs:
   workspace:
@@ -73,26 +73,17 @@ runs:
           echo "::error::Gitleaks reported ${n} finding(s). See gitleaks.json in artifacts."
           exit 1
         fi
-    - name: Upload secret scan SARIF results
-      if: always()
-      uses: github/codeql-action/upload-sarif@865f5f5c36632f18690a3d569fa0a764f2da0c3e # v3
-      with:
-        sarif_file: ${{ inputs.quality-output-dir }}/gitleaks.sarif
-      continue-on-error: true
-    - name: Install pattern scanner for Python
+    - name: Require the pattern scanner
       shell: bash
-      env:
-        DEVOPS: ${{ inputs.devops-checkout-path }}
       run: |
         set -euo pipefail
-        if command -v semgrep >/dev/null 2>&1; then
-          echo "semgrep already on PATH: $(command -v semgrep)"
-          exit 0
+        # The ci-lint image ships semgrep. An install here would come from an
+        # unhashed spec (CI-039), so a missing semgrep fails the job instead.
+        if ! command -v semgrep >/dev/null 2>&1; then
+          echo "::error::semgrep is not on PATH. Run this phase in the ci-lint image."
+          exit 1
         fi
-        SPEC=$(grep -v '^#' "$DEVOPS/.github/dependencies/semgrep/requirements.txt" | head -1 | tr -d ' \n\r')
-        sudo apt-get update && sudo apt-get install -y --no-install-recommends pipx
-        pipx ensurepath
-        pipx install "$SPEC"
+        semgrep --version
     - name: Run Semgrep (SARIF; policy enforced later via quality gates)
       # PY-SEC-002 — SAST in CI (semgrep).
       continue-on-error: true
@@ -105,14 +96,7 @@ runs:
         set -euo pipefail
         mkdir -p "$OUT"
         cd "$WS"
-        export PATH="$HOME/.local/bin:$PATH"
         semgrep scan --config p/python \
           --config "$DEVOPS/.github/config/semgrep/python-custom.yml" \
           --exclude .devops \
           --sarif --output "$OUT/semgrep.sarif" .
-    - name: Upload pattern scan SARIF results
-      if: always()
-      uses: github/codeql-action/upload-sarif@865f5f5c36632f18690a3d569fa0a764f2da0c3e # v3
-      with:
-        sarif_file: ${{ inputs.quality-output-dir }}/semgrep.sarif
-      continue-on-error: true

@@ -1,13 +1,9 @@
 ---
-# Consolidated CI: three lanes (separate jobs):
-#   1) Workflow static analysis — commondevops common-infra-lint.yml (actionlint + zizmor).
-#   2) Python scripts quality — pytest, pylint, interrogate, Radon CC/MI (one job: one uv sync).
-#   3) Supply chain — commondevops common-scorecard.yml.
-# Sibling trigger policy (PDO-WF-001): push+PR on main, plus workflow_dispatch.
+# Self-CI. The shared ops checks come from commondevops ops-repo-ci (workflow
+# lint, docs, secrets, Scorecard, policy). This file adds the threshold drift
+# check, the scripts package gates, and a smoke call of python-quality on a
+# fixture. One required job needs every other job (CI-032).
 name: DevOps CI
-# Prefer Node 24 for JavaScript actions until all upstream actions ship node24 runtimes.
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
 on:
   push:
     branches: [main]
@@ -15,12 +11,14 @@ on:
     branches: [main]
   workflow_dispatch:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 permissions: {}
 jobs:
+  # Token-free, so a Dependabot pull request gets this required check (CI-024).
+  # The rulesets require the check name `pins`, which a reusable call would
+  # report as `pins / pins`. ops-repo-ci runs the action pin check.
   pins:
-    # Token-free (CI-024): Dependabot PRs still get a submodule pin signal.
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -31,6 +29,32 @@ jobs:
           persist-credentials: false
       - name: SC-DEP-004 submodule pin assert
         run: sh scripts/check-submodule-pins.sh
+
+  ops:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+      security-events: write
+      id-token: write
+    uses: pirlruc/commondevops/.github/workflows/ops-repo-ci.yml@a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
+    with:
+      scripts_ref: a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
+      shell_scripts: scripts/*.sh
+      ruff_paths: scripts/lint-doc-links.py scripts/validate-yaml.py
+      yaml_files: docs/issues.yml docs/guardrail-deviations.yml docs/issues-sync-targets.yml
+      yaml_globs: .github/workflows/*.yml
+      # The ci-lint image has no git, and gitleaks reads the history.
+      mount_runner_git: true
+      check_ignore_horizon: true
+      check_schedule_liveness: true
+      check_workflow_policy: true
+      check_workflow_jobs: true
+      pinned_link_lint: true
+    secrets:
+      repo_token: ${{ secrets.SCORECARD_TOKEN }}
+      guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
   threshold-drift:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
@@ -71,55 +95,45 @@ jobs:
       - name: Drift-check vendored thresholds
         run: bash scripts/check-threshold-drift.sh
 
+  suppressions:
+    permissions:
+      contents: read
+    uses: pirlruc/commondevops/.github/workflows/common-suppression-diff.yml@a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
+    with:
+      scripts_ref: a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
+      # The checker of the pin judges the pull request, not the copy in it (CI-034).
+      pinned_script: true
+
   scaffold:
     permissions:
       contents: read
       issues: read
-    uses: pirlruc/commondevops/.github/workflows/common-scaffold-verify.yml@5d8b83da2f8f0c0c1bd894ef920619fe127c033e
+    uses: pirlruc/commondevops/.github/workflows/common-scaffold-verify.yml@a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
     with:
       blocking: true
-      scripts_ref: 5d8b83da2f8f0c0c1bd894ef920619fe127c033e
+      scripts_ref: a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
     secrets:
-      checkout_token: ${{ secrets.COMMONDEVOPS_READ_TOKEN }}
       packs_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
-  docs:
+  codeql:
     permissions:
+      actions: read
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-doc-verify.yml@5d8b83da2f8f0c0c1bd894ef920619fe127c033e
+      security-events: write
+    uses: pirlruc/commondevops/.github/workflows/common-codeql.yml@a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
     with:
-      blocking: true
-      shell_scripts: scripts/*.sh
-      ruff_paths: scripts/lint-doc-links.py scripts/validate-yaml.py
-      yaml_files: docs/issues.yml docs/guardrail-deviations.yml docs/issues-sync-targets.yml
-      yaml_globs: .github/workflows/*.yml
-      run_link_lint: true
-      scripts_ref: 5d8b83da2f8f0c0c1bd894ef920619fe127c033e
-    secrets:
-      checkout_token: ${{ secrets.COMMONDEVOPS_READ_TOKEN }}
+      languages: python,actions
 
-  secrets-sast:
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
-    permissions:
-      contents: read
-      packages: read
-    uses: pirlruc/commondevops/.github/workflows/common-secrets-sast.yml@5d8b83da2f8f0c0c1bd894ef920619fe127c033e
-    with:
-      blocking: true
-      working_directory: .
-      scripts_ref: 5d8b83da2f8f0c0c1bd894ef920619fe127c033e
-      container_image: ghcr.io/pirlruc/ci-lint@sha256:3ed6d8dcbb08abf82e563630f2c1218cf0e8f33bb883ed46770e147113af48b0
   changes:
     name: Detect changed paths
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Workflow-level permissions: {} — explicit read for checkout + paths-filter on PRs.
     permissions:
       contents: read
       pull-requests: read
     outputs:
       scripts: ${{ steps.flags.outputs.scripts }}
-      workflows: ${{ steps.flags.outputs.workflows }}
+      quality: ${{ steps.flags.outputs.quality }}
     steps:
       - name: Check out repository
         if: github.event_name != 'workflow_dispatch'
@@ -140,70 +154,36 @@ jobs:
               - 'tests/**'
               - 'pyproject.toml'
               - 'uv.lock'
-            workflows:
-              - '.github/**'
-              - 'examples/**'
-              - 'docs/**'
+            quality:
+              - '.github/actions/**'
+              - '.github/config/**'
+              - '.github/dependencies/**'
+              - '.github/workflows/python-quality.yml'
+              - '.github/workflows/devops-ci.yml'
+              - 'scripts/**'
+              - 'fixtures/**'
+              - 'pyproject.toml'
+              - 'uv.lock'
       - name: Expose path flags
         id: flags
         env:
           EVENT_NAME: ${{ github.event_name }}
           FILTER_SCRIPTS: ${{ steps.filter.outputs.scripts }}
-          FILTER_WORKFLOWS: ${{ steps.filter.outputs.workflows }}
+          FILTER_QUALITY: ${{ steps.filter.outputs.quality }}
         run: |
           set -euo pipefail
           if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
             echo "scripts=true" >> "$GITHUB_OUTPUT"
-            echo "workflows=true" >> "$GITHUB_OUTPUT"
+            echo "quality=true" >> "$GITHUB_OUTPUT"
           else
             echo "scripts=${FILTER_SCRIPTS}" >> "$GITHUB_OUTPUT"
-            echo "workflows=${FILTER_WORKFLOWS}" >> "$GITHUB_OUTPUT"
+            echo "quality=${FILTER_QUALITY}" >> "$GITHUB_OUTPUT"
           fi
-  ci-workflow-lint:
-    name: CI — workflow lint (actionlint + zizmor)
-    needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.workflows
-      == 'true'
-    permissions:
-      contents: read
-      packages: read
-    uses: pirlruc/commondevops/.github/workflows/common-infra-lint.yml@5d8b83da2f8f0c0c1bd894ef920619fe127c033e
-    with:
-      scripts_ref: 5d8b83da2f8f0c0c1bd894ef920619fe127c033e
-      container_image: ghcr.io/pirlruc/ci-lint@sha256:3ed6d8dcbb08abf82e563630f2c1218cf0e8f33bb883ed46770e147113af48b0
-      blocking: true
-
-  ci-supply-chain:
-    name: CI — supply chain (Scorecard)
-    needs: changes
-    # CI-024: Scorecard needs id-token / security-events
-    if: >
-      github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event_name == 'workflow_dispatch' || needs.changes.outputs.workflows
-      == 'true' || needs.changes.outputs.scripts == 'true') &&
-      github.event.repository.fork == false &&
-      github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    permissions:
-      contents: read
-      actions: read
-      security-events: write
-      id-token: write
-    uses: pirlruc/commondevops/.github/workflows/common-scorecard.yml@5d8b83da2f8f0c0c1bd894ef920619fe127c033e
-    with:
-      # Private repos need SCORECARD_TOKEN (classic PAT, repo scope) for
-      # ListCommits. Without it, ossf/scorecard-action fails with
-      # "Resource not accessible by integration". Match commondevops: do not
-      # block, and do not publish, while the repo is private.
-      blocking: ${{ github.event.repository.private == false }}
-      publish_results: ${{ github.event.repository.private == false }}
-    secrets:
-      repo_token: ${{ secrets.SCORECARD_TOKEN }}
 
   ci-scripts:
     name: CI — scripts (pytest, pylint, interrogate, Radon)
     needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.scripts
-      == 'true'
+    if: needs.changes.outputs.scripts == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -523,30 +503,37 @@ jobs:
           fi
           echo "Scripts job passed."
 
-  security-aggregate:
-    if: always()
-    needs: [secrets-sast, ci-supply-chain]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
+  # The reusable workflow on a fixture that passes every gate. The caller
+  # harness adds a call from another repository and one that must fail.
+  smoke:
+    needs: changes
+    if: needs.changes.outputs.quality == 'true'
     permissions:
       contents: read
-    steps:
-      - name: Fail when a security job failed
-        env:
-          SECRETS: ${{ needs.secrets-sast.result }}
-          SUPPLY: ${{ needs.ci-supply-chain.result }}
-        run: |
-          set -eu
-          failed=""
-          for item in "secrets-sast=${SECRETS}" "supply-chain=${SUPPLY}"; do
-            name=${item%%=*}
-            result=${item#*=}
-            if [ "${result}" != "success" ] && [ "${result}" != "skipped" ]; then
-              failed="${failed} ${name}(${result})"
-            fi
-          done
-          if [ -n "${failed}" ]; then
-            echo "::error::Security jobs failed:${failed}"
-            exit 1
-          fi
-          echo "Security aggregate passed."
+      packages: read
+      actions: read
+      pull-requests: write
+    # Local reusable workflow. GitHub requires ./ for workflow_call.
+    uses: ./.github/workflows/python-quality.yml
+    with:
+      working_directory: fixtures/quality
+      strictness_level: Medium
+
+  # One required check for every other job (CI-032, CI-044). A skipped job passes,
+  # so a Dependabot pull request can still merge.
+  required:
+    if: always()
+    needs:
+      - pins
+      - ops
+      - threshold-drift
+      - suppressions
+      - scaffold
+      - codeql
+      - changes
+      - ci-scripts
+      - smoke
+    permissions: {}
+    uses: pirlruc/commondevops/.github/workflows/common-required-jobs.yml@a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
+    with:
+      results: ${{ toJSON(needs) }}

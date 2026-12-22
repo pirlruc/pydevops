@@ -5,9 +5,9 @@ paths: '**/Dockerfile*,**/.dockerignore,**/container-structure-test*.y*ml,**/*co
 disable-model-invocation: true
 ---
 
-<!-- Generated from .cursor/rules by scripts/render-agent-instructions.py. Edit the .mdc files, then re-run that script. -->
+<!-- Generated from .cursor/ by scripts/render-agent-instructions.py. Edit the source under .cursor/, then re-run that script. -->
 
-Cursor applies the matching `.cursor/rules` file by glob and does not auto-invoke this skill. Other agents should follow this skill when the description matches.
+Cursor applies the matching `.cursor/rules` file by glob and does not auto-invoke this skill. Antigravity follows it when the description matches. Claude Code reads `.claude/rules/` instead.
 
 # Container images (product artifacts)
 
@@ -27,7 +27,7 @@ Org principles and numeric gates: `docs/guardrails/docker/` (`DOCKER-*` IDs,
 4. Non-root numeric UID; exec-form `ENTRYPOINT`; config via env (`DOCKER-RUN-001/004/005`).
 5. Document hardening (`--read-only`, `--cap-drop ALL`, `no-new-privileges`) and why there is or is not a `HEALTHCHECK` (`DOCKER-RUN-002/003/006`).
 6. OCI `org.opencontainers.image.*` labels (`DOCKER-DOC-001`).
-7. Lint with hadolint; structure-test; image vuln scan (Trivy/Grype) and SBOM (Syft) before publish (`DOCKER-LINT-001`, `DOCKER-TEST-001`, `DOCKER-SEC-001/002`).
+7. Lint with hadolint and dockle. FATAL fails. WARN is advisory (`DOCKER-LINT-001`, `DOCKER-LINT-005`). Structure-test, an image vuln scan (Trivy/Grype), and an SBOM (Syft) run before publish (`DOCKER-TEST-001`, `DOCKER-SEC-001/002`).
 8. Version tags from the release; same digest to every registry; publish from a trusted trigger (`DOCKER-DELIV-001/002`).
 
 Signing (`DOCKER-SEC-003`) and provenance (`DOCKER-SEC-004`) are required. If the platform

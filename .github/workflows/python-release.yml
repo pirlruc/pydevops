@@ -31,11 +31,12 @@ on:
 
 permissions: {}
 
+# One group per caller workflow, ref, directory, and Python version (CI-058).
+# A release build is never cancelled; a second one waits.
 concurrency:
   group: >-
-    ${{ github.event_name == 'workflow_dispatch'
-        && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-py-release-{0}', github.run_id) }}
+    ${{ format('python-release-{0}-{1}-{2}-{3}', github.workflow, github.ref,
+        inputs.working_directory, inputs.python_version) }}
   cancel-in-progress: false
 
 jobs:

@@ -79,7 +79,8 @@ on:
         default: true
       generated_paths:
         description: >-
-          Comma-separated paths of generated code, relative to working_directory.
+          Paths of generated code, relative to working_directory, separated by
+          commas, spaces, or line breaks.
           Ruff, pylint, mypy, radon, pydoclint, interrogate, and bandit skip them.
           Hand-written code is not a generated path. The top-level scripts
           directory is already skipped; a package named scripts is scanned.
@@ -115,6 +116,12 @@ on:
         description: Base URL for OWASP ZAP (app must listen in compose)
         type: string
         default: http://localhost:8080
+      concurrency_suffix:
+        description: >-
+          Distinguishes parallel calls for one directory and Python version in
+          one caller run (CI-058). Empty is fine for a single call.
+        type: string
+        default: ''
     secrets:
       caller_pat:
         description: Optional PAT from caller for PR comments / forks
@@ -186,23 +193,27 @@ on:
         default: http://localhost:8080
       generated_paths:
         description: >-
-          Comma-separated paths of generated code, relative to working_directory.
+          Paths of generated code, relative to working_directory, separated by
+          commas, spaces, or line breaks.
         type: string
         default: ''
 permissions: {}
 
+# One group per caller workflow, ref, directory, and Python version (CI-058).
+# A newer push to the same ref cancels the older run.
 concurrency:
   group: >-
-    ${{ github.event_name == 'workflow_dispatch'
-        && format('dispatch-{0}-{1}', github.workflow, github.ref)
-        || format('call-{0}-{1}', github.workflow, github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+    ${{ format('python-quality-{0}-{1}-{2}-{3}-{4}', github.workflow, github.ref,
+        inputs.working_directory, inputs.python_version, inputs.concurrency_suffix) }}
+  cancel-in-progress: true
 
 jobs:
   devops-coordinates:
     name: Resolve DevOps checkout (workflow ref or inputs)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # No checkout and no API call, so no token scope (CI-025).
+    permissions: {}
     outputs:
       repository: ${{ steps.calc.outputs.repository }}
       ref: ${{ steps.calc.outputs.ref }}
@@ -269,7 +280,7 @@ jobs:
     needs: devops-coordinates
     runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/pirlruc/ci-lint@sha256:3ed6d8dcbb08abf82e563630f2c1218cf0e8f33bb883ed46770e147113af48b0
+      image: ghcr.io/pirlruc/ci-lint@sha256:2794301842c92ac6c63b75bdae7ca4f833f4cc4d20ca28b23664bf0414af38b3
       credentials:
         username: ${{ inputs.container_username || github.actor }}
         password: ${{ secrets.container_token || secrets.GITHUB_TOKEN }}
@@ -306,8 +317,16 @@ jobs:
     permissions:
       contents: read
       packages: read
-      actions: write
     steps:
+      # A suffix can hold a slash, which an artifact name cannot (CI-058).
+      - name: Name the results
+        id: names
+        shell: bash
+        env:
+          SUFFIX: ${{ inputs.concurrency_suffix }}
+        run: |
+          clean="$(printf '%s' "${SUFFIX}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "suffix=${clean:+-${clean}}" >>"${GITHUB_OUTPUT}"
       - name: Harden runner with audited egress
         uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
         with:
@@ -357,7 +376,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           retention-days: 1
-          name: quality-shield-artifacts
+          name: quality-shield-artifacts${{ steps.names.outputs.suffix }}
           path: ${{ env.QUALITY_OUTPUT_DIR }}/
   quality-static:
     name: Job 2 — Static analysis (Gatekeeper)
@@ -374,8 +393,16 @@ jobs:
     permissions:
       contents: read
       packages: read
-      actions: write
     steps:
+      # A suffix can hold a slash, which an artifact name cannot (CI-058).
+      - name: Name the results
+        id: names
+        shell: bash
+        env:
+          SUFFIX: ${{ inputs.concurrency_suffix }}
+        run: |
+          clean="$(printf '%s' "${SUFFIX}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "suffix=${clean:+-${clean}}" >>"${GITHUB_OUTPUT}"
       - name: Harden runner with audited egress
         uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
         with:
@@ -448,7 +475,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           retention-days: 1
-          name: quality-static-artifacts
+          name: quality-static-artifacts${{ steps.names.outputs.suffix }}
           path: ${{ env.QUALITY_OUTPUT_DIR }}/
   quality-supply-chain:
     name: Job 3 — Supply chain & SBOM
@@ -465,8 +492,16 @@ jobs:
     permissions:
       contents: read
       packages: read
-      actions: write
     steps:
+      # A suffix can hold a slash, which an artifact name cannot (CI-058).
+      - name: Name the results
+        id: names
+        shell: bash
+        env:
+          SUFFIX: ${{ inputs.concurrency_suffix }}
+        run: |
+          clean="$(printf '%s' "${SUFFIX}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "suffix=${clean:+-${clean}}" >>"${GITHUB_OUTPUT}"
       - name: Harden runner with audited egress
         uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
         with:
@@ -538,7 +573,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           retention-days: 1
-          name: quality-security-artifacts
+          name: quality-security-artifacts${{ steps.names.outputs.suffix }}
           path: ${{ env.QUALITY_OUTPUT_DIR }}/
   quality-test:
     name: Job 4 — Tests & coverage
@@ -562,8 +597,16 @@ jobs:
     permissions:
       contents: read
       packages: read
-      actions: write
     steps:
+      # A suffix can hold a slash, which an artifact name cannot (CI-058).
+      - name: Name the results
+        id: names
+        shell: bash
+        env:
+          SUFFIX: ${{ inputs.concurrency_suffix }}
+        run: |
+          clean="$(printf '%s' "${SUFFIX}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "suffix=${clean:+-${clean}}" >>"${GITHUB_OUTPUT}"
       - name: Harden runner with audited egress
         uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
         with:
@@ -680,7 +723,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           retention-days: 1
-          name: quality-test-${{ matrix.python_version }}
+          name: quality-test-${{ matrix.python_version }}${{ steps.names.outputs.suffix }}
           path: ${{ env.QUALITY_OUTPUT_DIR }}/
   quality-report:
     name: Job 5 — Reporting & artifacts
@@ -696,8 +739,16 @@ jobs:
       gates_passed: ${{ steps.gates-out.outputs.passed }}
     permissions:
       contents: read
-      actions: write
     steps:
+      # A suffix can hold a slash, which an artifact name cannot (CI-058).
+      - name: Name the results
+        id: names
+        shell: bash
+        env:
+          SUFFIX: ${{ inputs.concurrency_suffix }}
+        run: |
+          clean="$(printf '%s' "${SUFFIX}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "suffix=${clean:+-${clean}}" >>"${GITHUB_OUTPUT}"
       - name: Harden runner with audited egress
         uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
         with:
@@ -731,25 +782,25 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: quality-shield-artifacts
+          name: quality-shield-artifacts${{ steps.names.outputs.suffix }}
           path: _merge/shield
       - name: Download static artifacts
         continue-on-error: true
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: quality-static-artifacts
+          name: quality-static-artifacts${{ steps.names.outputs.suffix }}
           path: _merge/static
       - name: Download supply-chain artifacts
         continue-on-error: true
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: quality-security-artifacts
+          name: quality-security-artifacts${{ steps.names.outputs.suffix }}
           path: _merge/security
       - name: Download test artifacts
         continue-on-error: true
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: quality-test-${{ inputs.python_version }}
+          name: quality-test-${{ inputs.python_version }}${{ steps.names.outputs.suffix }}
           path: _merge/test
       - name: Merge downloaded artifacts
         run: |
@@ -796,7 +847,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           retention-days: 1
-          name: quality-bundle
+          name: quality-bundle${{ steps.names.outputs.suffix }}
           path: ${{ env.QUALITY_OUTPUT_DIR }}/
       - name: Render pull request comment body
         if: always() && github.event_name == 'pull_request'
@@ -819,7 +870,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           retention-days: 1
-          name: pr-quality-comment
+          name: pr-quality-comment${{ steps.names.outputs.suffix }}
           path: quality-pr-comment.md
           if-no-files-found: ignore
       - id: gates-out
@@ -863,6 +914,15 @@ jobs:
       actions: read
       pull-requests: write
     steps:
+      # A suffix can hold a slash, which an artifact name cannot (CI-058).
+      - name: Name the results
+        id: names
+        shell: bash
+        env:
+          SUFFIX: ${{ inputs.concurrency_suffix }}
+        run: |
+          clean="$(printf '%s' "${SUFFIX}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "suffix=${clean:+-${clean}}" >>"${GITHUB_OUTPUT}"
       - name: Harden runner with audited egress
         uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
         with:
@@ -872,7 +932,7 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         continue-on-error: true
         with:
-          name: pr-quality-comment
+          name: pr-quality-comment${{ steps.names.outputs.suffix }}
       - name: Post quality summary comment
         if: steps.download.outcome == 'success'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -898,8 +958,16 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-      actions: write
     steps:
+      # A suffix can hold a slash, which an artifact name cannot (CI-058).
+      - name: Name the results
+        id: names
+        shell: bash
+        env:
+          SUFFIX: ${{ inputs.concurrency_suffix }}
+        run: |
+          clean="$(printf '%s' "${SUFFIX}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "suffix=${clean:+-${clean}}" >>"${GITHUB_OUTPUT}"
       - name: Harden runner with audited egress
         uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
         with:
@@ -929,14 +997,17 @@ jobs:
           DAST_TARGET_URL: ${{ inputs.dast_target_url }}
           WORKSPACE: ${{ github.workspace }}
         run: |
-          docker compose -f "$COMPOSE_FILE" up -d --build
-          sleep 15
-          LOCUST_SPEC=$(grep -v '^#' "${WORKSPACE}/.devops/.github/dependencies/dast-python/requirements.txt" | head -1 | tr -d ' \n\r')
-          uv tool install "${LOCUST_SPEC}"
-          export PATH="$HOME/.local/bin:$PATH"
+          set -euo pipefail
+          # --wait returns when every service is running, and healthy where it
+          # has a health check. A service that exits fails the step.
+          docker compose -f "$COMPOSE_FILE" up -d --build --wait --wait-timeout 300
+          # Locust and its dependencies come from one hash lock (CI-039).
+          uv venv -q "${RUNNER_TEMP}/locust-venv"
+          uv pip install -q --python "${RUNNER_TEMP}/locust-venv/bin/python" --require-hashes \
+            -r "${WORKSPACE}/.devops/.github/dependencies/dast-python/requirements.txt"
           if [ -f locustfile.py ]; then
-            locust -f locustfile.py --headless -u 5 -r 1 -t 30s --host "$DAST_TARGET_URL" \
-              --html "${WORKSPACE}/quality-output/locust_report.html"
+            "${RUNNER_TEMP}/locust-venv/bin/locust" -f locustfile.py --headless -u 5 -r 1 -t 30s \
+              --host "$DAST_TARGET_URL" --html "${WORKSPACE}/quality-output/locust_report.html"
           else
             echo "No locustfile.py; skipping Locust." > "${WORKSPACE}/quality-output/locust_skip.txt"
           fi
@@ -953,20 +1024,20 @@ jobs:
           WORKSPACE: ${{ github.workspace }}
         run: |
           if [ -f report_html.html ]; then
-            cp report_html.html "${WORKSPACE}/quality-output/zap_report.html" || true
+            cp report_html.html "${WORKSPACE}/quality-output/zap_report.html"
           fi
       - name: Tear down compose stack
         if: always()
         working-directory: ${{ inputs.working_directory }}
         env:
           COMPOSE_FILE: ${{ inputs.docker_compose_file }}
-        run: docker compose -f "$COMPOSE_FILE" down -v || true
+        run: docker compose -f "$COMPOSE_FILE" down -v
       - name: Upload dynamic test artifacts
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           retention-days: 1
-          name: dast-reports
+          name: dast-reports${{ steps.names.outputs.suffix }}
           path: |
             report_html.html
             quality-output

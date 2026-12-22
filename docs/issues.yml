@@ -1375,19 +1375,213 @@ milestones:
         guardrail_refs:
           - CI-008
 
+      - id: PDO-PKGBUILD-001
+        status: open
+        title: Build and check a Python package in one reusable workflow
+        decision: In the context of packages on PyPI, facing six repositories that write the same build job
+          by hand, we decided to share the build and its checks and to leave the upload in the caller, to achieve
+          one tested build, accepting that trusted publishing stays a job of each caller.
+        overview:
+          problem: Five publish workflows build the package, check its metadata, and compare the version by
+            hand. A fix in one does not reach the others.
+          goal: A reusable workflow builds the wheel and the source archive, checks them, and uploads one artifact.
+        acceptance_criteria:
+        - The workflow requests read permissions only (CI-052)
+        - It fails when the version of the package and the tag differ, when the metadata is invalid, or when
+          no file was built
+        - It installs the wheel in a clean environment and imports the package
+        - 'The caller keeps the job with id-token: write'
+        guardrail_refs:
+        - CI-035
+        - CI-052
+        tasks:
+        - id: PDO-PKGBUILD-001-T1
+          status: open
+          title: Write the workflow with a passing and a failing fixture
+          instructions:
+            files:
+            - .github/workflows/
+          verification:
+          - The self-CI calls it with both fixtures
+      - id: PDO-CONC-001
+        status: done
+        title: Give each reusable workflow its own concurrency group without the run id
+        decision: In the context of a caller that runs several Python workflows, facing one group for all calls
+          of a run, we decided to name the workflow and a value of the call in the group, to achieve calls that
+          do not cancel each other, accepting a new input for equal calls.
+        overview:
+          problem: python-quality and common-supply-chain use the group call, caller workflow, run id. All their
+            calls in one run share it. GitHub keeps one running and one waiting job in a group, so a third call
+            cancels the waiting one. The run id also keeps an old run alive after a new push (CI-058).
+          goal: Every call has its own group, and a new push cancels the old run.
+        acceptance_criteria:
+        - No group contains github.run_id, except where a release must not be cancelled
+        - Three parallel calls with different inputs all finish
+        guardrail_refs:
+        - CI-058
+        tasks:
+        - id: PDO-CONC-001-T1
+          status: done
+          title: Change the groups
+          instructions:
+            files:
+            - .github/workflows/python-quality.yml
+            - .github/workflows/common-supply-chain.yml
+            - .github/workflows/python-release.yml
+          verification:
+          - check_concurrency_groups.py passes
+      - id: PDO-REQUIRED-001
+        status: open
+        title: Block a merge on every failed job and test the workflows from another repository
+        decision: In the context of reusable workflows that other repositories pin, facing required checks that
+          cover only some jobs and tests from inside only, we decided to add the shared required job and the
+          caller harness, to achieve a red merge and a red release for each fault, accepting one harness run
+          before a tag.
+        overview:
+          problem: A failing test or lint job does not block a merge. A fault that shows only in a caller, such
+            as a missing script checkout or a shared concurrency group, appears after the tag.
+          goal: One required check needs every job, and each reusable workflow has a call that must pass and
+            one that must fail.
+        acceptance_criteria:
+        - The job required calls common-required-jobs and needs every other job
+        - The case file names every reusable workflow, or the reason why a call is missing
+        - The ruleset change waits for approval by the maintainer
+        guardrail_refs:
+        - CI-032
+        - CI-034
+        - CI-035
+        - CI-044
+        tasks:
+        - id: PDO-REQUIRED-001-T1
+          status: done
+          title: Add the required job
+          instructions:
+            files:
+            - .github/workflows/devops-ci.yml
+          verification:
+          - check_workflow_jobs passes
+        - id: PDO-REQUIRED-001-T2
+          status: open
+          title: Add the case file for the caller harness
+          instructions:
+            files:
+            - fixtures/harness/cases.yml
+          verification:
+          - caller_harness.py push of commondevops v6.29.0 ends with a green verdict
+      - id: PDO-LISTALL-001
+        status: done
+        title: Read every line of a list input
+        decision: In the context of list inputs of the reusable workflows, facing shell code that reads only
+          up to the first line break, we decided to read each list whole, to achieve a green job that checked
+          every entry, accepting that a caller can see a first failure.
+        overview:
+          problem: scripts/ci_run_quality.sh and the qa-app-install-and-ruff action read their comma-separated
+            lists with IFS=',' read -ra, which stops at the first line break. With quality_phases on two lines,
+            for example static then security, only the first phase runs and the job passes. Ruff excludes and
+            generated paths lose their later lines too. Found while reviewing the same fault in another ops
+            repository.
+          goal: Spaces, line breaks, and the documented separator separate entries in the same way, and a test
+            covers a list on several lines.
+        acceptance_criteria:
+        - Each list input accepts line breaks
+        - A test fails on the old code with a list on several lines
+        guardrail_refs:
+        - CI-035
+        tasks:
+        - id: PDO-LISTALL-001-T1
+          status: done
+          title: Read each list whole
+          instructions:
+            files:
+            - scripts/ci_run_quality.sh
+            - .github/actions/qa-app-install-and-ruff/action.yml
+          verification:
+          - The local CI passes
+      - id: PDO-GATEFIX-001
+        status: done
+        title: Make the scheduled and quality jobs check what they claim
+        decision: In the context of the pydevops self-CI and the python-quality reusable, facing a mutation
+          gate that cannot install, aggregate jobs that ignore skipped needs, write permissions no step uses,
+          and a DAST start that guesses readiness, we decided to fix each fault behind a test that fails first,
+          to achieve green jobs that ran every check, accepting a minor release that can turn a caller red.
+        overview:
+          problem: 'The mutmut lock hashes only mutmut, so uv pip install --require-hashes stops on click and
+            the weekly mutation gate has not run since 3.11.0. release-digests and both security-aggregate jobs
+            do not read every needs result (CI-071). Every python-quality job requests actions: write, which
+            upload, download and cache do not need (CI-025). The DAST job sleeps 15 seconds instead of waiting
+            for health, and its teardown hides failures. Local CI does not run the shared ops checks.'
+          goal: The mutation job installs from a complete hash lock, every aggregate names every need, each
+            job requests only what it uses, and the local run matches CI.
+        acceptance_criteria:
+        - uv pip install --require-hashes of the mutmut lock succeeds in a clean container
+        - check_workflow_jobs.py reports nothing
+        - 'No python-quality job requests actions: write unless a step needs it'
+        - DAST waits for the Compose health checks
+        - scripts/check-ci-local.sh runs the commondevops ops checks at the pinned revision
+        guardrail_refs:
+        - CI-039
+        - CI-071
+        - CI-025
+        - CI-035
+        - PY-TEST-005
+        tasks:
+        - id: PDO-GATEFIX-001-T1
+          status: done
+          title: Fix the mutmut lock, the aggregates, the permissions and the DAST start
+          instructions:
+            files:
+            - .github/dependencies/mutmut/requirements.txt
+            - .github/workflows/python-quality.yml
+            - .github/workflows/ci-python-image.yml
+            - scripts/check-ci-local.sh
+          verification:
+          - sh scripts/check-ci-local.sh
+          - One dispatch of the weekly workflow passes the mutation job
+      - id: PDO-TYPECHECK-001
+        status: open
+        title: Offer ty as the type checker once the guardrails admit it
+        decision: In the context of the type-check gate of python-quality, facing ty 1.0 as a faster checker
+          that the guardrails do not list and that writes no Any or line-precision report, we decided to keep
+          mypy and to propose a type_checker input only after the rule admits ty, to achieve one strict checker
+          per repository, accepting slower type checks until then.
+        overview:
+          problem: PY-RUN-002 and PY-RUN-005 allow mypy --strict or basedpyright. The High tier reads mypy line-precision
+            and Any-expression reports, which ty does not produce, and ty has no plugin interface.
+          goal: When the guardrails admit ty, callers choose mypy or ty with one input, and the Any-density
+            gate has a measure for both.
+        acceptance_criteria:
+        - The guardrails rule that admits ty is released and cited
+        - type_checker defaults to mypy
+        - The ty path fails the job on any error and runs no second checker (PY-RUN-005)
+        - The Any-density gate is defined for the ty path or recorded as not applicable
+        guardrail_refs:
+        - PY-RUN-002
+        - PY-RUN-005
+        tasks:
+        - id: PDO-TYPECHECK-001-T1
+          status: open
+          title: Design the type_checker input after the guardrails decision
+          instructions:
+            files:
+            - .github/workflows/python-quality.yml
+            - scripts/ci_run_quality.sh
+            - scripts/quality_gates/
+          verification:
+          - A fixture with a type error fails on both checkers
+
   - name: Wave 6
     epics:
       - id: PDO-WAVE6-001
         status: open
-        title: Adopt Wave 6 commondevops v6.18.1 and containerdevops 6.15.0+ changes
+        title: Adopt commondevops v6.29.0 and containerdevops 6.24.1
         decision: >-
           In the context of maintaining pydevops reusable workflows and the
           ci-python image, facing stale commondevops v6.9.0 and containerdevops
           6.8.0 caller pins, deprecated scripts_ref usage on
           common-release-digests, and missing signature verification on
           published rescans, we decided to collapse all commondevops callers
-          to v6.18.1 (ec89d06dd7e22d3908717804a2fa2fe3d029bd31), re-pin all
-          containerdevops callers to 6.15.0 or later, drop deprecated
+          to v6.29.0 (a67a2a71f9af7da3cea06e3ed1aed2aa25925a44), re-pin all
+          containerdevops callers to 6.24.1 (451d04db5207cde496fc0f8737f934a21fc9e5d5), drop deprecated
           scripts_ref from ci-python-image.yml release-digests, and enable
           verify_signature with CI-062 digest write-back after the next
           cosign 3 ci-python publish, to achieve CI-034 pin unity, reliable
@@ -1400,16 +1594,16 @@ milestones:
             (5d8b83da2f8f0c0c1bd894ef920619fe127c033e) and three workflows pin
             containerdevops 6.8.0 (ae9dbee9e4537bd3a0b533de3bad011cb44b201e).
             ci-python-image.yml passes deprecated scripts_ref to
-            common-release-digests.yml rather than using the v6.18.1 inline
+            common-release-digests.yml rather than using the v6.29.0 inline
             per-image writer
-            (https://github.com/pirlruc/commondevops/tree/v6.18.1).
+            (https://github.com/pirlruc/commondevops/tree/v6.29.0).
             Published ci-python rescans in devops-scheduled.yml omit
             verify_signature because ci-python 3.10.1 was published on
             containerdevops 6.8.0 before cosign 3 signing landed
             (https://github.com/pirlruc/containerdevops).
           goal: >-
             Consolidate all commondevops callers and literal scripts_ref pins
-            on v6.18.1 (ec89d06dd7e22d3908717804a2fa2fe3d029bd31), consolidate
+            on v6.29.0 (a67a2a71f9af7da3cea06e3ed1aed2aa25925a44), consolidate
             all containerdevops callers and literal scripts_ref pins on 6.15.0
             or later, stop passing deprecated scripts_ref to
             common-release-digests.yml so releases write one
@@ -1431,8 +1625,8 @@ milestones:
             - docs/docker-hub.md
             - docs/github-packages.md
         acceptance_criteria:
-          - Every pirlruc/commondevops uses pin and literal scripts_ref equals v6.18.1 (ec89d06dd7e22d3908717804a2fa2fe3d029bd31)
-          - Every pirlruc/containerdevops uses pin and literal scripts_ref equals one release at 6.15.0 or later
+          - Every pirlruc/commondevops uses pin and literal scripts_ref equals v6.29.0 (a67a2a71f9af7da3cea06e3ed1aed2aa25925a44)
+          - Every pirlruc/containerdevops uses pin and literal scripts_ref equals 6.24.1 (451d04db5207cde496fc0f8737f934a21fc9e5d5)
           - "ci-python-image.yml release-digests omits deprecated scripts_ref and writes one ## Image digests: ghcr.io/pirlruc/ci-python section"
           - "After the next cosign 3 ci-python publish, published digests are written back (CI-062) and devops-scheduled.yml blocking ci-python rescans set verify_signature: true (SC-SIGN-002)"
         guardrail_refs:
@@ -1442,8 +1636,8 @@ milestones:
           - CI-062
         tasks:
           - id: PDO-WAVE6-001-T1
-            status: open
-            title: Re-pin commondevops callers and literal scripts_ref to v6.18.1
+            status: done
+            title: Re-pin commondevops callers and literal scripts_ref to v6.29.0
             instructions:
               files:
                 - .github/workflows/artifact-sweep.yml
@@ -1454,14 +1648,14 @@ milestones:
                 - docs/ai-agent-handoff.md
                 - docs/workflows.md
             verification:
-              - "! rg -n 'pirlruc/commondevops/\\.github/workflows/' .github/workflows | rg -v ec89d06dd7e22d3908717804a2fa2fe3d029bd31"
+              - "! rg -n 'pirlruc/commondevops/\\.github/workflows/' .github/workflows | rg -v a67a2a71f9af7da3cea06e3ed1aed2aa25925a44"
               - "! rg -n '5d8b83da2f8f0c0c1bd894ef920619fe127c033e' .github/workflows docs/ai-agent-handoff.md"
               - sh scripts/check-ci-local.sh
             guardrail_refs:
               - CI-034
           - id: PDO-WAVE6-001-T2
             status: open
-            title: Re-pin containerdevops callers and literal scripts_ref to 6.15.0 or later
+            title: Re-pin containerdevops callers and literal scripts_ref to 6.24.1
             instructions:
               files:
                 - .github/workflows/ci-python-image.yml
@@ -1475,14 +1669,14 @@ milestones:
             guardrail_refs:
               - CI-034
           - id: PDO-WAVE6-001-T3
-            status: open
+            status: done
             title: Remove deprecated scripts_ref from ci-python-image release-digests
             instructions:
               files:
                 - .github/workflows/ci-python-image.yml
             verification:
               - "! awk '/^  release-digests:/,0' .github/workflows/ci-python-image.yml | grep -q 'scripts_ref:'"
-              - "rg -n 'common-release-digests\\.yml@ec89d06dd7e22d3908717804a2fa2fe3d029bd31' .github/workflows/ci-python-image.yml"
+              - "rg -n 'common-release-digests\\.yml@a67a2a71f9af7da3cea06e3ed1aed2aa25925a44' .github/workflows/ci-python-image.yml"
               - actionlint .github/workflows/ci-python-image.yml
             guardrail_refs:
               - REL-PUB-005
@@ -1505,7 +1699,7 @@ milestones:
               - CI-062
 
       - id: PDO-AUDIT-001
-        status: open
+        status: done
         title: Audit the consumer lock instead of the tool environment
         decision: >-
           In the context of a Python quality scan, facing vulnerability
@@ -1529,7 +1723,7 @@ milestones:
           - SC-VULN-001
         tasks:
           - id: PDO-AUDIT-001-T1
-            status: open
+            status: done
             title: Audit the consumer lock from the security phase
             instructions:
               files:

@@ -25,14 +25,14 @@ equal to that `uses:` pin.
 jobs:
   quality:
     permissions:
-      actions: write
+      actions: read
+      packages: read
       contents: read
       pull-requests: write
-      security-events: write
-    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@3.11.0
+    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@3.12.0
     with:
       devops_repository: pirlruc/pydevops
-      devops_ref: 3.11.0
+      devops_ref: 3.12.0
       strictness_level: High
       docstring_format: Google
       enable_dast: false

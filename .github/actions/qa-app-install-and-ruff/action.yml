@@ -129,7 +129,8 @@ runs:
         # scripts/** is the top-level tooling directory. A package named scripts is scanned.
         excludes=(--exclude .devops --exclude 'scripts/**')
         if [ -n "${GENERATED}" ]; then
-          IFS=',' read -ra _gen_items <<<"${GENERATED}"
+          # Commas, spaces, and line breaks all separate entries (PDO-LISTALL-001).
+          mapfile -t _gen_items < <(printf '%s\n' "${GENERATED}" | tr ', \t\r' '[\n*4]' | sed '/^$/d')
           for _gen in "${_gen_items[@]}"; do
             _gen="${_gen#"${_gen%%[![:space:]]*}"}"
             _gen="${_gen%"${_gen##*[![:space:]]}"}"
