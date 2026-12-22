@@ -105,6 +105,7 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 - `scripts/radon_metrics.py` cannot be the first module imported from `scripts`: it imports `scripts.quality_gates`, which imports it back. `scripts_floors.py` reads radon JSON itself.
 - CI-024: Scorecard, PyPI publish, secrets-sast, and PR comment jobs skip
   `dependabot[bot]`. Token-free `pins` still runs.
+- The local runner leaves out the `smoke` and `scripts-smoke` jobs (they need other jobs), so a change to a quality gate reaches the fixture calls only on GitHub. Run the gate on `fixtures/quality` by hand first. A fixture without its own `[tool.ruff]` inherits the pydevops root settings (single quotes); every fixture carries its own, as a caller root does.
 - container-structure-test expands `$NAME` (also `$3`) in command `args`, so an awk field reference vanishes. Write such tests with `cut`, `grep -c` and `expectedOutput`; `$(...)` is left alone.
 - The local image check: containerdevops `scripts/check-container-local.sh --dockerfile docker/ci-python/Dockerfile --context docker/ci-python --size-class ci_toolchain` builds and scans. Its structure-test fallback cannot see a worktree path on Docker Desktop; run the pinned container-structure-test 1.22.1 image with the config copied under `~/.cache/pydevops-local`.
 - Private `docs/guardrails` is not initialized in default checkout; High floors
@@ -243,4 +244,4 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
 
 *Last updated: 2026-12-22 — 3.17.0: `python-scripts.yml` gates and scheduled modes, commondevops v6.30.0, containerdevops 6.25.0, image guard; next: caller adoption of `python-scripts.yml`.*
 
-*Last updated: 2026-12-22 — 3.18.0: commondevops v6.31.0, containerdevops 6.26.0, `check_rescan_parity`, ci-python user looked up by id; next: 3.18.1 digest write-back, then 3.19.0 gate fixes (PDO-GATEFIX-001, PDO-SELFGATE-001).*
+*Last updated: 2026-12-22 — 3.18.0: commondevops v6.31.0, containerdevops 6.26.0, `check_rescan_parity`, ci-python user looked up by id; next: 3.18.1 digest write-back, then 4.0.0 gate fixes (PDO-GATEREAD-001, PDO-SELFGATE-001).*
