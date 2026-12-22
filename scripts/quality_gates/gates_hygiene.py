@@ -38,20 +38,26 @@ def vulture_finding_count(root: Path) -> int | None:
 
     The exit code must agree with the report: 3 with findings, 0 without.
     """
-    report = root / 'vulture.txt'
-    status = root / 'vulture.exit'
-    if not report.is_file() or not status.is_file():
-        return None
-
-    found = _VULTURE_EXIT_OK.get(status.read_text(encoding='utf-8').strip())
-    if found is None:
-        return None
-
-    lines = report.read_text(encoding='utf-8').splitlines()
-    count = sum(1 for line in lines if _VULTURE_LINE.match(line))
-    if (count > 0) != found:
+    found = _vulture_exit_found(root / 'vulture.exit')
+    count = _vulture_report_count(root / 'vulture.txt')
+    if found is None or count is None or (count > 0) != found:
         return None
     return count
+
+
+def _vulture_exit_found(status: Path) -> bool | None:
+    """Map the saved vulture exit code to "found dead code", or ``None`` when it is unusable."""
+    if not status.is_file():
+        return None
+    return _VULTURE_EXIT_OK.get(status.read_text(encoding='utf-8').strip())
+
+
+def _vulture_report_count(report: Path) -> int | None:
+    """Count the finding lines of the vulture report, or ``None`` when it is missing."""
+    if not report.is_file():
+        return None
+    lines = report.read_text(encoding='utf-8').splitlines()
+    return sum(1 for line in lines if _VULTURE_LINE.match(line))
 
 
 def _row(gate: str, count: int | None, what: str) -> tuple[dict[str, object], list[str]]:

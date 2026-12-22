@@ -35,6 +35,33 @@ uv run pytest -q
 uv run pylint scripts
 FAIL_UNDER="$(PYTHONPATH=. uv run python -c 'from pathlib import Path; from scripts.org_thresholds import load_python_floors; print(int(load_python_floors(Path("."))["doc_coverage"]))')"
 uv run interrogate scripts --fail-under "${FAIL_UNDER}" --quiet
+# Same caps as the ci-scripts Radon steps: CC at the self-CI cap, MI above the floor.
+PYTHONPATH=. uv run python - <<'PY'
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+from scripts.org_thresholds import load_python_floors, self_ci_max_cyclomatic
+
+floors = load_python_floors(Path('.'))
+cc_limit = self_ci_max_cyclomatic(floors)
+mi_floor = floors['min_maintainability_index']
+root = 'scripts/quality_gates'
+
+
+def radon(kind: str) -> dict:
+    return json.loads(subprocess.check_output(['uv', 'run', 'radon', kind, '-j', root], text=True))
+
+
+bad = [f'{path}:{block["name"]} CC {block["complexity"]}'
+       for path, blocks in radon('cc').items() if isinstance(blocks, list)
+       for block in blocks if isinstance(block, dict) and block.get('complexity', 0) > cc_limit]
+bad += [f'{path} MI {row["mi"]:.2f}' for path, row in radon('mi').items() if row['mi'] <= mi_floor]
+for line in bad:
+    print(f'FAIL: {line} (CC <= {cc_limit}, MI > {mi_floor})', file=sys.stderr)
+sys.exit(1 if bad else 0)
+PY
 uv run python scripts/export_quality_tools_requirements.py
 git diff --exit-code -- .github/dependencies/quality-tools/requirements.txt
 uv run python scripts/github_actions_pins.py --check
