@@ -18,6 +18,29 @@ from scripts.org_thresholds import ThresholdError, require_python_floors
 from scripts.scripts_floors import coverage_failures, read_object, report_problems
 
 
+def _check(report: Path, profile: Path, authored_file: Path) -> tuple[list[str], int]:
+    """Return the failures of one report and the number of modules it measures.
+
+    Args:
+        report: A coverage JSON report with branch data.
+        profile: The Python profile thresholds.
+        authored_file: File with one authored module path per line.
+
+    Returns:
+        One message per failure, and the module count.
+
+    Raises:
+        ValueError: The authored list names no module.
+    """
+    authored = authored_file.read_text(encoding='utf-8').splitlines()
+    if not any(line.strip() for line in authored):
+        raise ValueError(f'{authored_file} names no authored module')
+    floors = require_python_floors(profile)
+    files = read_object(report).get('files') or {}
+    found = report_problems(files, {}, authored) or coverage_failures(files, floors)
+    return found, len(files)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Print one error line per module below a floor.
 
@@ -33,18 +56,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument('--authored', type=Path, required=True, help='one module path per line')
     args = parser.parse_args(argv)
     try:
-        authored = args.authored.read_text(encoding='utf-8').splitlines()
-        if not any(line.strip() for line in authored):
-            raise ValueError(f'{args.authored} names no authored module')
-        floors = require_python_floors(args.profile)
-        files = read_object(args.report).get('files') or {}
-        found = report_problems(files, {}, authored) or coverage_failures(files, floors)
+        found, count = _check(args.report, args.profile, args.authored)
     except (OSError, ValueError, KeyError, ThresholdError) as exc:
-        found = [f'cannot check the coverage floors: {exc!r}']
+        found, count = [f'cannot check the coverage floors: {exc!r}'], 0
     for item in found:
         print(f'::error::{item}')
     if not found:
-        print(f'coverage per module: {len(files)} modules at or above the floors')
+        print(f'coverage per module: {count} modules at or above the floors')
     return 1 if found else 0
 
 
