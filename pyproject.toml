@@ -18,6 +18,12 @@ dev = [
 mutation = [
     "mutmut==3.10.0",
 ]
+# Release packaging check (scripts/package_check.py). twine runs as a subprocess, so
+# only the package workflow installs it: it stays out of dev and quality-tools.
+package = [
+    "packaging==26.4",
+    "twine==7.0.0",
+]
 quality-tools = [
     "bandit==1.9.4",
     "deptry==0.25.1",
@@ -34,6 +40,7 @@ quality-tools = [
     "vulture==2.16",
 ]
 scripts = [
+    "packaging==26.4",
     "radon>=6.0,<7",
 ]
 
