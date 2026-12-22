@@ -28,17 +28,19 @@ def format_exit_code(root: Path) -> int | None:
     return int(raw) if raw.isdigit() else None
 
 
+def _path_of(line: str) -> str | None:
+    """Return the file a report line names, or ``None`` when it names none."""
+    match = _WOULD_REFORMAT.match(line) or _DIAGNOSTIC_LOCATION.match(line)
+    return match.group('path').strip() if match else None
+
+
 def files_to_reformat(root: Path) -> list[str]:
     """Return the paths ruff would reformat, read from ``ruff_format.txt``."""
     report = root / 'ruff_format.txt'
     if not report.is_file():
         return []
-    found: list[str] = []
-    for line in report.read_text(encoding='utf-8').splitlines():
-        match = _WOULD_REFORMAT.match(line) or _DIAGNOSTIC_LOCATION.match(line)
-        if match and match.group('path').strip() not in found:
-            found.append(match.group('path').strip())
-    return found
+    paths = (_path_of(line) for line in report.read_text(encoding='utf-8').splitlines())
+    return list(dict.fromkeys(path for path in paths if path))
 
 
 def _row(ok: bool, actual: str) -> RowList:
