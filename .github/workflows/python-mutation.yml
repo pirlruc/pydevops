@@ -1,0 +1,156 @@
+---
+# Scheduled mutation testing for a Python caller (PY-TEST-005). The score must
+# meet mutation_score_min in the caller profile. It is not a pull-request gate,
+# so call this from a schedule or workflow_dispatch, not from pull_request.
+# The caller lists mutmut in a dependency group of its uv.lock, because mutmut
+# runs the tests in-process and needs everything they import.
+# [tool.mutmut] in the caller's pyproject.toml selects the code and the tests.
+name: Python Mutation (Reusable)
+on:
+  workflow_call:
+    inputs:
+      devops_repository:
+        description: >-
+          DevOps owner/name. Required for callers other than pirlruc/pydevops.
+          Must match the uses pin (CI-034).
+        type: string
+        default: ''
+      devops_ref:
+        description: >-
+          DevOps git ref. Required for callers other than pirlruc/pydevops.
+          Must match the uses pin (CI-034). Prefer a commit SHA.
+        type: string
+        default: ''
+      working_directory:
+        description: Project directory with pyproject.toml and [tool.mutmut]
+        type: string
+        default: .
+      python_version:
+        description: Python version for the project
+        type: string
+        default: '3.13'
+      profile:
+        description: >-
+          Profile with mutation_score_min, relative to working_directory. A
+          missing file or key fails the job.
+        type: string
+        default: docs/guardrails/python/profile.thresholds.yml
+      min_score:
+        description: >-
+          A stricter floor than the profile, in percent. Empty uses the profile.
+          A value below the profile fails the job.
+        type: string
+        default: ''
+      timeout_minutes:
+        description: Job timeout. mutmut runs the tests once per mutant.
+        type: number
+        default: 90
+      concurrency_suffix:
+        description: Distinguishes two calls in one caller run for the same directory
+        type: string
+        default: ''
+    outputs:
+      mutation_score:
+        description: killed / (killed + survived) in percent, two decimals
+        value: ${{ jobs.mutation.outputs.mutation_score }}
+    secrets:
+      checkout_token:
+        description: Token for a private DevOps checkout. github.token otherwise.
+        required: false
+
+concurrency:
+  group: >-
+    ${{ format('python-mutation-{0}-{1}-{2}-{3}', github.workflow, github.ref,
+        inputs.working_directory, inputs.concurrency_suffix) }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  mutation:
+    name: Mutation score (mutmut)
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    permissions:
+      contents: read
+    outputs:
+      mutation_score: ${{ steps.gate.outputs.score }}
+    steps:
+      - name: Harden runner with audited egress
+        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        with:
+          egress-policy: audit
+      - name: Resolve the DevOps checkout
+        id: coords
+        env:
+          INPUT_DEVOPS_REPO: ${{ inputs.devops_repository }}
+          INPUT_DEVOPS_REF: ${{ inputs.devops_ref }}
+        run: |
+          set -euo pipefail
+          repo="${INPUT_DEVOPS_REPO:-}"
+          ref="${INPUT_DEVOPS_REF:-}"
+          # github.workflow_ref is the caller workflow, not this file (CI-034).
+          if [ -z "${repo}" ] || [ -z "${ref}" ]; then
+            if [ "${GITHUB_REPOSITORY}" = "pirlruc/pydevops" ]; then
+              repo="${repo:-${GITHUB_REPOSITORY}}"
+              ref="${ref:-${GITHUB_SHA}}"
+            else
+              echo "::error::CI-034: pass devops_repository and devops_ref matching the uses pin"
+              exit 1
+            fi
+          fi
+          echo "repository=${repo}" >> "${GITHUB_OUTPUT}"
+          echo "ref=${ref}" >> "${GITHUB_OUTPUT}"
+      - name: Check out the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out DevOps
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.coords.outputs.repository }}
+          ref: ${{ steps.coords.outputs.ref }}
+          token: ${{ secrets.checkout_token || github.token }}
+          path: .devops
+          persist-credentials: false
+      - name: Install uv and Python
+        uses: ./.devops/.github/actions/setup-uv-python
+        with:
+          python-version: ${{ inputs.python_version }}
+          working-directory: ${{ inputs.working_directory }}
+      - name: Sync the project from its lock
+        working-directory: ${{ inputs.working_directory }}
+        run: uv sync --locked --all-groups --all-extras
+      - name: Run mutation testing
+        working-directory: ${{ inputs.working_directory }}
+        run: |
+          set -euo pipefail
+          if ! uv run --no-sync mutmut --version >/dev/null 2>&1; then
+            echo "::error::mutmut is not in the project environment. Add it to a dependency group in pyproject.toml and uv.lock."
+            exit 1
+          fi
+          uv run --no-sync mutmut run
+          uv run --no-sync mutmut export-cicd-stats
+      - name: Gate on the profile floor
+        id: gate
+        env:
+          WORKDIR: ${{ inputs.working_directory }}
+          PROFILE: ${{ inputs.profile }}
+          MUTMUT_MIN_SCORE: ${{ inputs.min_score }}
+        run: |
+          set -euo pipefail
+          app="${GITHUB_WORKSPACE}/${WORKDIR}"
+          export MUTMUT_PROFILE="${app}/${PROFILE}"
+          export MUTMUT_CICD_STATS="${app}/mutants/mutmut-cicd-stats.json"
+          rc=0
+          (cd .devops && python3 -m scripts.mutmut_score_gate) | tee "${RUNNER_TEMP}/mutmut-gate.txt" || rc=$?
+          score="$(sed -n 's/^Mutmut mutation score: \([0-9.]*\)%.*/\1/p' "${RUNNER_TEMP}/mutmut-gate.txt")"
+          echo "score=${score}" >> "${GITHUB_OUTPUT}"
+          exit "${rc}"
+      - name: Upload mutation results
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: mutmut-results${{ inputs.concurrency_suffix && format('-{0}', inputs.concurrency_suffix) || '' }}
+          retention-days: 7
+          path: ${{ inputs.working_directory }}/mutants/mutmut-cicd-stats.json

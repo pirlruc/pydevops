@@ -10,8 +10,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - The mutation score gate reads `mutation_score_min` from the caller profile (`MUTMUT_PROFILE`, default `docs/guardrails/python/profile.thresholds.yml`). A missing file or key fails. `MUTMUT_MIN_SCORE` can only raise the floor; a lower value fails (PY-TEST-005, PDO-MUT-001).
 - The secrets scan reads `.gitleaks.toml` from `working_directory` when that file exists, before the one in the repository root. The job log names the file in use (PDO-SECRETS-001).
 
+### Added
+
+- `vulture_deptry_gate` input of `python-quality.yml`: vulture and deptry fail the job on dead code or a dependency finding (PY-QUAL-003). ci-python ships vulture 2.16 from this release; pydevops 3.14.1 pins that image. Off by default.
+- `hypothesis_profile` input: pytest runs with that Hypothesis profile, and the job fails unless `tests/conftest.py` registers it with `derandomize=True` (PY-TEST-004).
+- `python-mutation.yml`: scheduled mutation testing with the floor from the caller profile and a `mutation_score` output (PY-TEST-005, PDO-TOOLS-001).
+
 ### Fixed
 
+- The weekly mutation job runs again. mutmut 3.8.0 fails on pytest 9.1 (`'Function' object has no attribute '_nodeid'`), and its separate environment could not import the test dependencies. mutmut 3.10.0 is in the `mutation` group of `uv.lock`, and `.github/dependencies/mutmut` is removed. mutmut copies `.github`, which the list-input tests read. A local run scores 87.12% against the 85% floor.
 - Pylint runs with `src` and `tests` on `PYTHONPATH`, so `import conftest` in a test no longer counts as an import error in the issues-per-KLoC gate (PDO-LINT-001).
 
 ### Changed

@@ -10,6 +10,8 @@ split_list() {
     printf '%s\n' "$1" | tr ', \t\r' '[\n*4]' | sed '/^$/d'
 }
 
+# Helpers next to this script, resolved before the cd below.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="${APP_DIR:-.}"
 DEVOPS_DIR="${DEVOPS_DIR:-.devops}"
 cd "$APP_DIR"
@@ -341,11 +343,26 @@ if [[ "${want_security}" == "1" ]]; then
         rm -f "$OUT/bandit.json"
     fi
 
-    # deptry
+    # deptry. With VULTURE_DEPTRY_GATE the JSON report is gated (PY-QUAL-003).
+    # Without the tool the JSON is not written, so the gate fails closed.
+    rm -f "$OUT/deptry.json"
     if command -v deptry >/dev/null 2>&1; then
-        deptry . >"$OUT/deptry.txt" 2>&1 || true
+        deptry . --json-output "$OUT/deptry.json" >"$OUT/deptry.txt" 2>&1 || true
     else
         echo "deptry not installed" >"$OUT/deptry.txt"
+    fi
+
+    # vulture. [tool.vulture] in the caller's pyproject.toml sets the
+    # confidence, the paths, and an allow list. Exit 3 means dead code found.
+    rm -f "$OUT/vulture.txt" "$OUT/vulture.exit"
+    if [[ "${VULTURE_DEPTRY_GATE:-false}" == "true" ]] && command -v vulture >/dev/null 2>&1; then
+        vulture_exclude=".devops,.venv,.github,build,dist"
+        for _gen in "${GEN_PATHS[@]}"; do
+            vulture_exclude="${vulture_exclude},${_gen}"
+        done
+        vulture_rc=0
+        vulture . --exclude "${vulture_exclude}" >"$OUT/vulture.txt" 2>&1 || vulture_rc=$?
+        echo "${vulture_rc}" >"$OUT/vulture.exit"
     fi
 
     # pip-audit. A lockfile is the consumer. The tool environment is the fallback.
@@ -389,9 +406,24 @@ elif [[ "${want_test}" == "1" ]]; then
     if [[ -d src ]]; then
         cov_source=src
     fi
+    # A Hypothesis profile must exist in tests/conftest.py and set
+    # derandomize, or the gate fails (PY-TEST-004). The check runs with the
+    # caller's Python, next to pytest.
+    hypothesis_args=()
+    rm -f "$OUT/hypothesis_profile.txt"
+    if [[ -n "${HYPOTHESIS_PROFILE:-}" && ${#pytest_bin[@]} -gt 0 ]]; then
+        hypothesis_python="$(dirname "$(command -v "${pytest_bin[0]}")")/python"
+        if [[ ! -x "${hypothesis_python}" ]]; then
+            hypothesis_python=python3
+        fi
+        "${hypothesis_python}" "${SCRIPT_DIR}/hypothesis_profile_check.py" "${HYPOTHESIS_PROFILE}" tests \
+            >"$OUT/hypothesis_profile.txt" 2>&1 || true
+        hypothesis_args=(--hypothesis-profile="${HYPOTHESIS_PROFILE}")
+    fi
     if [[ ${#pytest_bin[@]} -gt 0 ]]; then
         _py_rc=0
         "${pytest_bin[@]}" \
+            "${hypothesis_args[@]}" \
             --ignore="$PYTEST_IGNORE" \
             --cov="${cov_source}" \
             --cov-branch \

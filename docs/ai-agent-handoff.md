@@ -58,7 +58,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 | zizmor | `==1.30.1` |
 | jscpd | 5.3.2 (`--format python`, JSON `statistics.total.percentage`) |
 | semgrep | **1.177.0** (Dependabot #152 folded into the 2.0.0 handoff) |
-| mutmut | `==3.8.0` |
+| mutmut | `==3.10.0` in the `mutation` group of `uv.lock`. `python-mutation.yml` runs it from the project environment |
 | harden-runner | 2.21.1 |
 | paths-filter | 4.0.3 |
 | gitleaks | 8.21.2 + `linux-amd64.sha256` |
