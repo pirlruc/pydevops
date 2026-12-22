@@ -44,6 +44,7 @@ from scripts.quality_gates.readers_semgrep import semgrep_sarif_error_warning_co
 from scripts.scorecard_sarif_utils import repo_uri_from_sarif_run, sarif_driver
 from scripts.scorecard_sarif import _rule_name, _sarif_result_to_check, sarif_to_payload
 from scripts.scorecard_scores import _needs_action, _non_negative_score_value
+from scripts.github_actions_pins_drift import PinEntry
 from scripts.scorecard_cli import _parse_input, main as scorecard_main
 from scripts.scorecard_summary_core import render_markdown
 from scripts.scorecard_table import checks_table_block, fmt_score, truncate
@@ -56,9 +57,9 @@ def _track_read(
     seen: list[tuple[str, tuple[object, ...], dict[str, object]]] = []
     original = Path.read_text
 
-    def _read(self: Path, *args: object, **kwargs: object) -> str:
+    def _read(self: Path, *args: Any, **kwargs: Any) -> str:
         seen.append((self.name, args, dict(kwargs)))
-        return original(self, *args, **kwargs)  # type: ignore[arg-type]
+        return original(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, 'read_text', _read)
     return seen
@@ -715,26 +716,26 @@ def test_github_pins_exact(
     assert github_actions_pins_drift._tag_sha_pair({'sha': sha}) is None
     assert github_actions_pins_drift._split_action_ref('./local@v1') is None
     assert github_actions_pins_drift._split_action_ref('no-at') is None
-    pins = {'org/act': {'tag': 'v1.2.3', 'sha': sha}}
+    pins: dict[str, str | PinEntry] = {'org/act': {'tag': 'v1.2.3', 'sha': sha}}
     wf = tmp_path / 'ci.yml'
     wf.write_text(
         f'jobs:\n  t:\n    steps:\n      - uses: org/act@{sha} # v9.9.9\n', encoding='utf-8'
     )
-    errs = github_actions_pins_drift._check_file(wf, pins)  # type: ignore[arg-type]
+    errs = github_actions_pins_drift._check_file(wf, pins)
     assert errs == [f"{wf}: org/act@{sha} should include 'v1.2.3' in trailing comment"]
     wf.write_text(f'      - uses: org/act@{sha}\n', encoding='utf-8')
-    errs = github_actions_pins_drift._check_file(wf, pins)  # type: ignore[arg-type]
+    errs = github_actions_pins_drift._check_file(wf, pins)
     assert errs == [
         f"{wf}: org/act@{sha} should keep a trailing version comment like '# v1.2.3'",
     ]
     wf.write_text('      - uses: org/act@v1\n', encoding='utf-8')
-    errs = github_actions_pins_drift._check_file(wf, pins)  # type: ignore[arg-type]
+    errs = github_actions_pins_drift._check_file(wf, pins)
     assert errs == [f'{wf}: org/act@v1 must be pinned to a 40-char commit SHA']
     other = 'b' * 40
     wf.write_text(f'      - uses: org/act@{other} # v1.2.3\n', encoding='utf-8')
-    errs = github_actions_pins_drift._check_file(wf, pins)  # type: ignore[arg-type]
+    errs = github_actions_pins_drift._check_file(wf, pins)
     assert errs == [f'{wf}: org/act@{other} expected @{sha}']
-    assert github_actions_pins._apply_file(wf, pins) is True  # type: ignore[arg-type]
+    assert github_actions_pins._apply_file(wf, pins) is True
     text = wf.read_text(encoding='utf-8')
     assert text == f'      - uses: org/act@{sha} # v1.2.3\n'
     assert github_actions_pins._repo_root().name != ''

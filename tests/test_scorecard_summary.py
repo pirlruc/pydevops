@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from scripts.scorecard_summary import _rule_name, render_markdown, sarif_to_payload
+from scripts.scorecard_sarif import _rule_name, sarif_to_payload
+from scripts.scorecard_summary_core import render_markdown
 
 
 def test_render_markdown_table_and_no_action_verdict() -> None:

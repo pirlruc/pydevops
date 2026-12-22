@@ -51,7 +51,7 @@ uv run interrogate scripts --fail-under "${FAIL_UNDER}" --quiet
 uv run python -m scripts.radon_authored all
 uv run python scripts/export_quality_tools_requirements.py
 git diff --exit-code -- .github/dependencies/quality-tools/requirements.txt
-uv run python scripts/github_actions_pins.py --check
+uv run python -m scripts.github_actions_pins --check
 
 echo "==> fixture tests"
 (cd fixtures/quality && uv run --quiet --locked pytest -q)

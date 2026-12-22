@@ -72,7 +72,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 Keep `pyproject.toml`, `uv.lock`, `.pre-commit-config.yaml`,
 `.github/dependencies/quality-tools/requirements.txt`, and
 `github-actions-pins.json` in lockstep (`uv lock` + export script +
-`python3 scripts/github_actions_pins.py`).
+`python3 -m scripts.github_actions_pins`).
 
 ## Commands
 
@@ -83,7 +83,7 @@ uv run mypy
 uv run ruff format --check scripts src tests --exclude "$(paste -sd, scripts/vendored_modules.txt)"
 uv run python -m scripts.radon_authored all
 sh scripts/check-ci-local.sh
-python3 scripts/github_actions_pins.py --check
+python3 -m scripts.github_actions_pins --check
 python3 .github/scaffold/scripts/issues-sync.py \
   --repo pirlruc/pydevops --yaml docs/issues.yml --validate-only
 ```

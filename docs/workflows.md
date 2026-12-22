@@ -441,7 +441,7 @@ job needs `contents: read`.
 
 Schedule is **monthly** ([`.github/dependabot.yml`](../.github/dependabot.yml)). Manifests live
 under [`.github/dependencies/github-actions-pins.json`](../.github/dependencies/github-actions-pins.json). Apply GitHub Actions bumps via
-`github-actions-pins.json` + `python3 scripts/github_actions_pins.py --check`.
+`github-actions-pins.json` + `python3 -m scripts.github_actions_pins --check`.
 
 Gitleaks is pinned at `.github/dependencies/gitleaks/` (`version.txt` +
 `linux-amd64.sha256`; the Dockerfile is a human-readable sentinel). Dependabot
