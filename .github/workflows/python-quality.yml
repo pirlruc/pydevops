@@ -383,7 +383,7 @@ jobs:
     needs: [devops-coordinates, quality-shield]
     runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/pirlruc/ci-python@sha256:8bdd74a184074a58c75473da06fce79d890ef2ddb230011ddf70ebfb7b10778d
+      image: ghcr.io/pirlruc/ci-python@sha256:6450e57fda692bc870c959899922b944dee5efa9213ec92d491f22c3f59f051b
       credentials:
         username: ${{ inputs.container_username || github.actor }}
         password: ${{ secrets.container_token || secrets.GITHUB_TOKEN }}
@@ -482,7 +482,7 @@ jobs:
     needs: [devops-coordinates, quality-shield]
     runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/pirlruc/ci-python@sha256:8bdd74a184074a58c75473da06fce79d890ef2ddb230011ddf70ebfb7b10778d
+      image: ghcr.io/pirlruc/ci-python@sha256:6450e57fda692bc870c959899922b944dee5efa9213ec92d491f22c3f59f051b
       credentials:
         username: ${{ inputs.container_username || github.actor }}
         password: ${{ secrets.container_token || secrets.GITHUB_TOKEN }}
@@ -584,7 +584,7 @@ jobs:
         python_version: ${{ fromJSON(needs.devops-coordinates.outputs.python_versions) }}
     runs-on: ubuntu-24.04
     container:
-      image: ghcr.io/pirlruc/ci-python@sha256:8bdd74a184074a58c75473da06fce79d890ef2ddb230011ddf70ebfb7b10778d
+      image: ghcr.io/pirlruc/ci-python@sha256:6450e57fda692bc870c959899922b944dee5efa9213ec92d491f22c3f59f051b
       credentials:
         username: ${{ inputs.container_username || github.actor }}
         password: ${{ secrets.container_token || secrets.GITHUB_TOKEN }}
