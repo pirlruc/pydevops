@@ -97,3 +97,18 @@ def test_radon_runs_the_real_tool_without_vendored_modules() -> None:
     assert 'scripts/radon_authored.py' in data
     assert 'scripts/check_suppressions.py' not in data
     assert 'scripts/lint-doc-links.py' not in data
+
+
+def test_vendored_list_matches_the_coverage_omissions() -> None:
+    """The one vendored list is what coverage leaves out, so no gate sees a stray module."""
+    import tomllib
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    omitted = tomllib.loads((root / 'pyproject.toml').read_text(encoding='utf-8'))['tool'][
+        'coverage'
+    ]['run']['omit']
+    vendored = radon_authored.VENDORED_LIST.read_text(encoding='utf-8').split()
+    assert vendored
+    assert set(vendored) <= set(omitted)
+    assert all((root / path).is_file() for path in vendored)

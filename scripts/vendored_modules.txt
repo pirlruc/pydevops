@@ -1,0 +1,9 @@
+scripts/check_suppressions.py
+scripts/lint-doc-links.py
+scripts/suppression_diff.py
+scripts/suppression_gates.py
+scripts/suppression_markers.py
+scripts/suppression_parse.py
+scripts/suppression_patterns.py
+scripts/suppression_rules.py
+scripts/validate-yaml.py

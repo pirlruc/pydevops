@@ -12,19 +12,15 @@ from typing import Any
 from scripts.org_thresholds import load_python_floors, self_ci_max_cyclomatic
 
 # Vendored copies are owned and tested upstream; the coverage and mutation settings omit them too.
-VENDORED = (
-    'scripts/check_suppressions.py',
-    'scripts/lint-doc-links.py',
-    'scripts/suppression_*.py',
-    'scripts/validate-yaml.py',
-)
+VENDORED_LIST = Path(__file__).resolve().parent / 'vendored_modules.txt'
 ROOTS = ('scripts', 'src')
 STRICT_ROOT = 'scripts/quality_gates'
 
 
 def _radon(kind: str, roots: Sequence[str]) -> dict[str, Any]:
     """Return ``radon <kind> -j`` output for the roots, minus the vendored modules."""
-    cmd = ['radon', kind, '-j', '--exclude', ','.join(VENDORED), *roots]
+    vendored = VENDORED_LIST.read_text(encoding='utf-8').split()
+    cmd = ['radon', kind, '-j', '--exclude', ','.join(vendored), *roots]
     data = json.loads(subprocess.check_output(cmd, text=True))
     return data if isinstance(data, dict) else {}
 

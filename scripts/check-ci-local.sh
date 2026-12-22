@@ -32,7 +32,16 @@ rm -rf "${venv}"
 
 echo "==> scripts package (pytest, pylint, interrogate)"
 uv sync --quiet --locked
-uv run pytest -q
+cov="$(mktemp -d)"
+uv run pytest -q --cov-report=json:"${cov}/coverage.json"
+# Each authored module meets the statement and branch floors, not only the total.
+{
+    bash scripts/authored_modules.sh scripts scripts/vendored_modules.txt
+    bash scripts/authored_modules.sh src scripts/vendored_modules.txt
+} >"${cov}/authored.txt"
+uv run python -m scripts.coverage_modules "${cov}/coverage.json" \
+    --profile scripts/python.profile.thresholds.yml --authored "${cov}/authored.txt"
+rm -rf "${cov}"
 uv run pylint scripts
 FAIL_UNDER="$(PYTHONPATH=. uv run python -c 'from pathlib import Path; from scripts.org_thresholds import load_python_floors; print(int(load_python_floors(Path("."))["doc_coverage"]))')"
 uv run interrogate scripts --fail-under "${FAIL_UNDER}" --quiet

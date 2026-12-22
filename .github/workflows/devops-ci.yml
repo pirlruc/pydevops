@@ -226,7 +226,20 @@ jobs:
         run: |
           set -euo pipefail
           set -o pipefail
-          uv run pytest 2>&1 | tee _ci_summary/pytest.txt
+          uv run pytest --cov-report=json:_ci_summary/coverage.json 2>&1 | tee _ci_summary/pytest.txt
+      - id: coverage_modules
+        name: Enforce coverage floors on every authored module
+        # PY-TEST-002: statement and branch coverage per module, not only the total.
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          set -o pipefail
+          {
+            bash scripts/authored_modules.sh scripts scripts/vendored_modules.txt
+            bash scripts/authored_modules.sh src scripts/vendored_modules.txt
+          } > _ci_summary/authored.txt
+          uv run python -m scripts.coverage_modules _ci_summary/coverage.json \
+            --profile scripts/python.profile.thresholds.yml --authored _ci_summary/authored.txt
       - id: pylint
         name: Lint scripts directory
         continue-on-error: true
@@ -399,6 +412,7 @@ jobs:
           PYTEST_OUTCOME: ${{ steps.pytest.outcome }}
           PYLINT_OUTCOME: ${{ steps.pylint.outcome }}
           DOCSTRINGS_OUTCOME: ${{ steps.docstrings.outcome }}
+          COVERAGE_MODULES_OUTCOME: ${{ steps.coverage_modules.outcome }}
           RADON_CC_OUTCOME: ${{ steps.radon_cc.outcome }}
           RADON_MI_OUTCOME: ${{ steps.radon_mi.outcome }}
           PIP_AUDIT_OUTCOME: ${{ steps.pip_audit.outcome }}
@@ -408,6 +422,7 @@ jobs:
           if [ "${PYTEST_OUTCOME}" != "success" ]; then failed+=("pytest"); fi
           if [ "${PYLINT_OUTCOME}" != "success" ]; then failed+=("pylint"); fi
           if [ "${DOCSTRINGS_OUTCOME}" != "success" ]; then failed+=("interrogate"); fi
+          if [ "${COVERAGE_MODULES_OUTCOME}" != "success" ]; then failed+=("coverage per module"); fi
           if [ "${RADON_CC_OUTCOME}" != "success" ]; then failed+=("Radon CC"); fi
           if [ "${RADON_MI_OUTCOME}" != "success" ]; then failed+=("Radon MI"); fi
           if [ "${PIP_AUDIT_OUTCOME}" != "success" ]; then failed+=("pip-audit"); fi

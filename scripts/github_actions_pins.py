@@ -37,10 +37,9 @@ def _load_pins(path: Path) -> dict[str, str | PinEntry]:
 
     out: dict[str, str | PinEntry] = {}
     for k, v in data.items():
-        if isinstance(k, str):
-            entry = _pin_entry_from_value(v)
-            if entry is not None:
-                out[k] = entry
+        entry = _pin_entry_from_value(v)
+        if entry is not None:
+            out[k] = entry
 
     return out
 
