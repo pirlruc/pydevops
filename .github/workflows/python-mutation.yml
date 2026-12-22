@@ -42,9 +42,9 @@ on:
         type: string
         default: ''
       timeout_minutes:
-        description: Job timeout. mutmut runs the tests once per mutant.
+        description: Job timeout in minutes, at most 60 unless a deviation is recorded (CI-003). mutmut runs the tests once per mutant.
         type: number
-        default: 90
+        default: 60
       concurrency_suffix:
         description: Distinguishes two calls in one caller run for the same directory
         type: string
@@ -184,5 +184,5 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: mutmut-results${{ steps.names.outputs.suffix }}
-          retention-days: 7
+          retention-days: 1
           path: ${{ inputs.working_directory }}/mutants/mutmut-cicd-stats.json

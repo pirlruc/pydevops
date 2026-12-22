@@ -20,6 +20,12 @@ on:
           score. Another value fails.
         type: string
         default: gates
+      timeout_minutes:
+        description: >-
+          Job timeout in minutes, at most 60 unless a deviation is recorded
+          (CI-003). The scheduled mode runs the tests once per mutant.
+        type: number
+        default: 60
       devops_repository:
         description: >-
           DevOps owner/name. Required for callers other than pirlruc/pydevops.
@@ -102,8 +108,7 @@ jobs:
   gates:
     name: Python scripts (${{ inputs.mode }})
     runs-on: ubuntu-24.04
-    # mutmut runs the tests once per mutant.
-    timeout-minutes: ${{ inputs.mode == 'scheduled' && 90 || 20 }}
+    timeout-minutes: ${{ inputs.mode == 'scheduled' && inputs.timeout_minutes || 20 }}
     permissions:
       contents: read
     steps:
@@ -261,6 +266,6 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: python-scripts-mutmut${{ steps.names.outputs.suffix }}
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: ignore
           path: ${{ runner.temp }}/mutmut-cicd-stats.json
