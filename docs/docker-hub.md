@@ -60,9 +60,17 @@ Node, and uv. Consumer project dependencies are not baked in. Jobs still run
 
 ## Verify a publish
 
-Pull the 3.3.0 Debian linux/amd64 digest above. Signing is skipped
-while the repo is private (`SC-SIGN-001`). The registry stores BuildKit
-provenance (`mode=max`) and an SBOM.
+The release images are signed keyless by the containerdevops publish
+workflow. Verify the digest you pin:
+
+```bash
+cosign verify \
+  --certificate-identity-regexp '^https://github.com/pirlruc/containerdevops/\.github/workflows/container-publish\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  ghcr.io/pirlruc/ci-python@sha256:d0c26f92e7d19ae6f86a7d9405da548b83d4432e74e727f6ab01b419aaf622a4
+```
+
+The registry also stores BuildKit provenance (`mode=max`) and an SBOM.
 
 ## License
 

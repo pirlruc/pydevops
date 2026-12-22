@@ -10,8 +10,8 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 | Branch | `main`. Latest release **3.17.0**. The repo is public. |
 | `docs/guardrails` | tag **1.23.0** → `dbf920f7bdf22f763221895a05be995aa1bb6bc5` |
 | `.github/scaffold` | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
-| commondevops caller pin | v6.30.0 `08a55ed9c9ecd14e9b76ddc9fd5b920876e8b2fd`, one pin in every workflow (CI-034) |
-| containerdevops caller pin | **6.25.0** `268d4310b59a3fb7ddfac770881d331c748767c3` in `ci-python-image.yml` (container-image-pipeline) and `hub-description.yml` |
+| commondevops caller pin | v6.31.0 `080d079a8e18be2ee4fb617e5204cc9a5368a6e1`, one pin in every workflow (CI-034). `ops-repo-ci` runs `check_rescan_parity` |
+| containerdevops caller pin | **6.26.0** `3c61eb4aecb95e65638d79f125a109e4bfba20b9` in `ci-python-image.yml` (container-image-pipeline), `hub-description.yml` and the registry sweep |
 | ci-python in `python-quality.yml` | `3.14.0` linux/amd64 `sha256:d0c26f92…` (ships vulture 2.16), signed by the containerdevops pipeline. `ops-repo-ci` fails when a pin is not the newest release digest (`check_published_digests`). The rescans read the newest release and verify its signature |
 | Package version | **3.0.1** (`pyproject.toml`, not the release version) |
 
@@ -35,6 +35,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 | PDO-REQUIRED-001, PDO-WAVE6-001 | Done 2026-12-22: the caller harness of commondevops v6.30.0 passes unpatched, with containerdevops as the second repository |
 | PDO-SCRIPTS-001 flat scripts | Done (3.17.0): `python-scripts.yml` gates and scheduled modes, `fixtures/flat` |
 | PDO-IMGGUARD-001 image guard | Done: `image-guard` calls `common-image-guard` with `docker/` and is in the required job |
+| PDO-RESCANPARITY-001 rescan parity | Done (3.18.0): `check_rescan_parity`, uid/gid 1000 looked up in the account files, structure tests for one entry each |
 
 ## Wave E (2026-09-11)
 
@@ -104,9 +105,8 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 - `scripts/radon_metrics.py` cannot be the first module imported from `scripts`: it imports `scripts.quality_gates`, which imports it back. `scripts_floors.py` reads radon JSON itself.
 - CI-024: Scorecard, PyPI publish, secrets-sast, and PR comment jobs skip
   `dependabot[bot]`. Token-free `pins` still runs.
-- Scorecard is **advisory** while the repo is private and `SCORECARD_TOKEN` is
-  unset. `GITHUB_TOKEN` cannot ListCommits; blocking `true` fails DevOps CI on
-  `main` once paths-filter selects the Scorecard job (`docs/` or `.github/` changes).
+- container-structure-test expands `$NAME` (also `$3`) in command `args`, so an awk field reference vanishes. Write such tests with `cut`, `grep -c` and `expectedOutput`; `$(...)` is left alone.
+- The local image check: containerdevops `scripts/check-container-local.sh --dockerfile docker/ci-python/Dockerfile --context docker/ci-python --size-class ci_toolchain` builds and scans. Its structure-test fallback cannot see a worktree path on Docker Desktop; run the pinned container-structure-test 1.22.1 image with the config copied under `~/.cache/pydevops-local`.
 - Private `docs/guardrails` is not initialized in default checkout; High floors
   load from vendored `scripts/python.profile.thresholds.yml` (fail closed on
   missing keys). Missing checkout without a vendored copy warns loudly and uses
@@ -141,17 +141,15 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 
 0. PDO-TOOLS-001-T5 (`type_checker`, basedpyright) is parked until guardrails GR-PYMEASURE-001 (pirlruc/guardrails#892) names the measures basedpyright stands in for. The mypy type-coverage and imprecision rows apply at every tier, not only High, and basedpyright reports neither, so offering it now lowers a gate. The design (own uv group, `basedpyright_report.py`, a smoke job) needs no image change when it resumes.
 1. The documentation repositories replace their copied gates, floors, audit and mutation scripts with `python-scripts.yml` (one adoption issue each). The harness takes one pass/fail pair per workflow, so it covers the gates mode; `devops-scheduled.yml` covers the scheduled mode on the fixture.
-2. The ci-python structure test has no vulture command test. Add it with the next change under `docker/ci-python/`, which republishes the image.
-3. Callers move to **3.16.0** (PYDEVOPS-001 is filed in the twelve callers and names 3.15.0; 3.16.0 only adds the devops_ref guard). `devops_ref` must be a full SHA or an `X.Y.Z` tag. Do not cut a second GitHub Release for the digest write-back. Do not move `3.2.3` through `3.3.0`.
+2. The ci-python structure test checks vulture and one id-1000 account entry (3.18.0).
+3. Callers move to the newest release (PYDEVOPS-001 is filed in the twelve callers and names 3.15.0). 3.19.0 is planned as stricter (ruff format gate, caller ruff selection kept, strict mypy by default). `devops_ref` must be a full SHA or an `X.Y.Z` tag. Do not cut a second GitHub Release for the digest write-back. Do not move `3.2.3` through `3.3.0`.
 4. braces `GHSA-vfj7-8cjw-p6xm` is ignored through 2027-01-31. There is no
    upstream fix in jscpd 4.0.5 / braces 3.0.3.
-5. Add `SCORECARD_TOKEN` (classic PAT, `repo` scope) to enable blocking private Scorecard.
-   Leave it unset until then.
-6. PyPI publish stays `workflow_dispatch`.
-7. PDO-PRIV-001 is done. The four `ghcr.io/pirlruc` jobs in `python-quality.yml`
+5. PyPI publish stays `workflow_dispatch`.
+6. PDO-PRIV-001 is done. The four `ghcr.io/pirlruc` jobs in `python-quality.yml`
    set `packages: read` and `container.credentials`.
-8. PDO-VENV-001: `python-quality` static analysis scans `.venv` and hits the 45 minute job limit. Exclude it in `scripts/ci_run_quality.sh` before callers switch off the host gate.
-9. Hub Overview for `pirlruc/ci-python` is `workflow_dispatch` on
+7. PDO-VENV-001: `python-quality` static analysis scans `.venv` and hits the 45 minute job limit. Exclude it in `scripts/ci_run_quality.sh` before callers switch off the host gate.
+8. Hub Overview for `pirlruc/ci-python` is `workflow_dispatch` on
    `.github/workflows/hub-description.yml`. It calls
    [container-hub-description](https://github.com/pirlruc/containerdevops/blob/6.3.0/.github/workflows/container-hub-description.yml)
    and does not republish the image.
@@ -244,3 +242,5 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
 *Last updated: 2026-12-22 — 3.16.0 devops_ref guard; next: T5 decision, then PDO-SCRIPTS-001 as `python-scripts.yml`.*
 
 *Last updated: 2026-12-22 — 3.17.0: `python-scripts.yml` gates and scheduled modes, commondevops v6.30.0, containerdevops 6.25.0, image guard; next: caller adoption of `python-scripts.yml`.*
+
+*Last updated: 2026-12-22 — 3.18.0: commondevops v6.31.0, containerdevops 6.26.0, `check_rescan_parity`, ci-python user looked up by id; next: 3.18.1 digest write-back, then 3.19.0 gate fixes (PDO-GATEFIX-001, PDO-SELFGATE-001).*

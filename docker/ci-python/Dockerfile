@@ -37,8 +37,10 @@ RUN apt-get update \
       git=1:2.47.3-0+deb13u1+dhi4 \
       ca-certificates=20250419+deb13u1+dhi0 \
  && rm -rf /var/lib/apt/lists/* \
- && if ! id -u 1000 >/dev/null 2>&1; then \
+ && if ! awk -F: '$3 == 1000 { found = 1 } END { exit !found }' /etc/passwd; then \
       printf 'ci:x:1000:1000::/home/ci:/bin/sh\n' >> /etc/passwd; \
+    fi \
+ && if ! awk -F: '$3 == 1000 { found = 1 } END { exit !found }' /etc/group; then \
       printf 'ci:x:1000:\n' >> /etc/group; \
     fi \
  && mkdir -p /home/ci /workspace \

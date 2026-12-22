@@ -182,7 +182,7 @@ permissions: {}
 
 jobs:
   python-quality:
-    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@3.12.0
+    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@3.18.0
     with: { ... }
     secrets:
       caller_pat: ${{ secrets.caller_pat }}
@@ -382,10 +382,10 @@ handoff versions that no tagged index references and deletes nothing.
 permissions of a reusable when the caller starts.
 
 Callers map **`SCORECARD_TOKEN`** to the reusable secret id **`repo_token`**.
-This private repo has no `SCORECARD_TOKEN`; Scorecard stays **advisory**
-(`blocking` / `publish_results` follow `repository.private == false`) until a
-classic PAT with `repo` scope is added. Do not set `blocking: true` without it
-— `GITHUB_TOKEN` cannot `ListCommits` on a private repo.
+`blocking` and `publish_results` follow `repository.private == false`, so
+Scorecard blocks and publishes in this public repository. A private caller
+stays advisory unless it maps a classic PAT with `repo` scope:
+`GITHUB_TOKEN` cannot `ListCommits` on a private repository.
 
 ______________________________________________________________________
 

@@ -52,10 +52,10 @@ jobs:
       actions: read
       packages: read
       security-events: write
-    uses: pirlruc/commondevops/.github/workflows/common-supply-chain.yml@08a55ed9c9ecd14e9b76ddc9fd5b920876e8b2fd # v6.30.0
+    uses: pirlruc/commondevops/.github/workflows/common-supply-chain.yml@080d079a8e18be2ee4fb617e5204cc9a5368a6e1 # v6.31.0
     with:
       blocking: ${{ inputs.blocking }}
       working_directory: ${{ inputs.working_directory }}
       license_deny_list: ${{ inputs.license_deny_list }}
-      scripts_ref: 08a55ed9c9ecd14e9b76ddc9fd5b920876e8b2fd # v6.30.0
+      scripts_ref: 080d079a8e18be2ee4fb617e5204cc9a5368a6e1 # v6.31.0
       container_image: ghcr.io/pirlruc/ci-supply-chain@sha256:9fd6f9e490cd81c60a4e8f71d31467f461ae3b075bda9c19f5eb05212e72fe47

@@ -1654,6 +1654,51 @@ milestones:
           verification:
           - A fixture with a type error fails on both checkers
 
+      - id: PDO-RESCANPARITY-001
+        status: done
+        title: Keep the weekly rescan on the scan rules of the image build
+        decision: >-
+          In the context of the weekly rescans of ci-python, facing dockle
+          exemptions and ignore files that are written once for the build and
+          once for the rescan, we decided to turn on the commondevops
+          check_rescan_parity of ops-repo-ci and to look up the ci user by its
+          id in /etc/passwd and /etc/group, to achieve a scheduled rescan that
+          fails only on new findings, accepting one more policy check.
+        overview:
+          problem: >-
+            A rescan entry carries its own dockle_ignore, dockle_accept_files and
+            ignorefile. When they drift from the build of the image, the weekly
+            run fails on a finding the build accepted, and no pull request runs
+            it. commondevops v6.31.0 adds check_rescan_parity for this; today the
+            entries here match their builds (2 or 3 entries checked by hand). The
+            Dockerfiles also create the ci user only when `id -u 1000` fails.
+            BusyBox `id` reads 1000 as a name, so on an Alpine base that already
+            has uid 1000 the user is written twice (dockle DKL-LI-0002); this
+            happened in another image on 2026-12-22.
+          goal: >-
+            A pull request fails when a rescan entry and its build disagree, and
+            each image has one entry with id 1000.
+        acceptance_criteria:
+          - The ops-repo-ci call passes check_rescan_parity true at commondevops v6.31.0 or later
+          - The Dockerfiles look up uid and gid 1000 in /etc/passwd and /etc/group instead of id -u
+          - The structure tests check one entry with id 1000 in each file
+        guardrail_refs:
+          - CI-047
+          - CI-035
+          - DOCKER-LINT-005
+        tasks:
+          - id: PDO-RESCANPARITY-001-T1
+            status: done
+            title: Turn on check_rescan_parity and look the ci user up by id
+            instructions:
+              files:
+                - .github/workflows/devops-ci.yml
+                - docker/ci-python/Dockerfile
+                - docker/ci-python/Dockerfile.alpine
+            verification:
+              - check_rescan_parity reports every rescan entry as matching
+              - The structure tests pass on both variants
+
   - name: Wave 6
     epics:
       - id: PDO-WAVE6-001

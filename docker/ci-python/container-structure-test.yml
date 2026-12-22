@@ -28,3 +28,21 @@ commandTests:
     args:
       - "-c"
       - "! find / -xdev -type f -perm -4000 -print | grep -q . && ! find / -xdev -type f -perm -2000 -print | grep -q ."
+  - name: vulture
+    command: "vulture"
+    args: ["--version"]
+    exitCode: 0
+  # The Dockerfiles look the ci user up by its id in the account files, not
+  # with `id -u`: BusyBox `id` reads 1000 as a name, so an Alpine base that
+  # already had uid 1000 got a second entry (dockle DKL-LI-0002). The tool
+  # expands `$` in args, so the count uses cut and grep instead of awk.
+  - name: "one passwd entry with uid 1000"
+    command: "sh"
+    args: ["-c", "cut -d: -f3 /etc/passwd | grep -cx 1000"]
+    expectedOutput: ["^1\\n?$"]
+    exitCode: 0
+  - name: "one group entry with gid 1000"
+    command: "sh"
+    args: ["-c", "cut -d: -f3 /etc/group | grep -cx 1000"]
+    expectedOutput: ["^1\\n?$"]
+    exitCode: 0
