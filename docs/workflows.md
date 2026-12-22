@@ -18,10 +18,9 @@ services such as Postgres stay on the caller. When
 `docs/guardrails/python/profile.thresholds.yml` is in the app checkout, coverage,
 complexity, maintainability, and docstring floors come from that file; a missing
 key fails closed. If the file is absent, the strictness enum is the fallback.
-Semgrep error-level findings fail Medium and High (PY-SEC-002). A script-only
-repository with no `pyproject.toml` should call
-[common-doc-verify](https://github.com/pirlruc/commondevops) instead of
-`python-quality`. The caller job must grant the permission union in
+Semgrep error-level findings fail Medium and High (PY-SEC-002). A repository of
+flat scripts with no package calls [`python-scripts.yml`](#python-scriptsyml)
+instead of `python-quality`. The caller job must grant the permission union in
 [`examples/call-python-quality.yml`](../examples/call-python-quality.yml) (CI-031).
 
 ### `python-quality.yml`
@@ -269,6 +268,58 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 ```
 
+## `python-scripts.yml`
+
+The pull-request gates of a repository of flat scripts with no package: `scripts/*.py` with their
+tests beside them, the tool configuration in the caller's `pyproject.toml`, and the gate tools in a
+hash-locked requirements file (PDO-SCRIPTS-001). `python-quality.yml` needs an installable uv
+project instead.
+
+- The tools install from `locks` with `--require-hashes` into a fresh environment of
+  `python_version`. The files hold the gate tools (ruff, mypy, interrogate, pydoclint, vulture,
+  deptry, bandit, pytest, pytest-cov, radon) and whatever the tests import. An empty list fails.
+- [`scripts/python_scripts_gates.sh`](../scripts/python_scripts_gates.sh) runs, in this order:
+  ruff check and format, mypy, interrogate at `doc_coverage` and pydoclint on the authored
+  modules, vulture at 60% confidence on the authored modules and deptry, bandit at medium
+  severity, and pytest with branch coverage. Authored means every `*.py` in `scripts` except
+  `test_*.py` and the paths in `exclude`.
+- [`scripts/scripts_floors.py`](../scripts/scripts_floors.py) then checks each module that the
+  coverage report names against `profile`: statement and branch coverage (PY-TEST-002), the
+  complexity of each block and the average (PY-CPLX-001), and the maintainability index of each
+  module and the average (PY-CPLX-002). `[tool.coverage.run]` `omit` is the only list of
+  exclusions. An empty report, a report without branch data, a module that radon did not measure,
+  and a `recorded_mi` entry for a module the report does not name all fail (CI-035).
+- A local check runs the same script with the tools on `PATH` (CI-008):
+
+  ```bash
+  uv venv .gates && uv pip install --python .gates --require-hashes -r <lock>
+  PATH="${PWD}/.gates/bin:${PATH}" DEVOPS=<pydevops checkout> \
+    bash <pydevops checkout>/scripts/python_scripts_gates.sh
+  ```
+
+  [`fixtures/flat`](../fixtures/flat) is a complete caller.
+
+| Item | Value |
+| --- | --- |
+| Inputs | `devops_repository`, `devops_ref` (CI-034, as for `python-quality.yml`), `working_directory` (default `.`), `scripts` (default `scripts`), `exclude`, `locks` (default `.github/dependencies/ci-python/requirements.txt`, one path per line), `profile` (default `docs/guardrails/python/profile.thresholds.yml`), `recorded_mi` (`PATH=VALUE` lines that the caller's deviations record), `python_version` (default `3.13`), `concurrency_suffix` |
+| Secret | `checkout_token` (optional, for a private DevOps checkout) |
+| Permissions | Workflow `{}`; the job needs `contents: read` (CI-052) |
+
+```yaml
+permissions: {}
+
+jobs:
+  python:
+    permissions:
+      contents: read
+    uses: pirlruc/pydevops/.github/workflows/python-scripts.yml@<tag>
+    with:
+      devops_repository: pirlruc/pydevops
+      devops_ref: <tag>
+      exclude: |
+        scripts/vendored_module.py
+```
+
 ## This DevOps repository only
 
 The following workflows are **not** meant as the primary `uses:` target for application quality
@@ -303,9 +354,13 @@ ______________________________________________________________________
 commondevops security orchestrator (workflow lint, OpenSSF Scorecard, token audit, and rescans of
 the images in the newest release, with their signatures verified), mutation testing through
 `python-mutation.yml`, and the **Python EOL watch**. The mutation call passes the vendored
-`scripts/python.profile.thresholds.yml` and a stricter `min_score` of 85.
+`scripts/python.profile.thresholds.yml` and a stricter `min_score` of 85. The `registry` job calls
+containerdevops `container-registry-sweep` for `ci-python` in list mode: it names the old `ci-run-*`
+handoff versions that no tagged index references and deletes nothing.
 
-**`GITHUB_TOKEN` scopes:** Per job (`contents`, `actions`, `issues`, `security-events`, `id-token`).
+**`GITHUB_TOKEN` scopes:** Per job (`contents`, `actions`, `issues`, `packages`, `security-events`,
+`id-token`). The sweep needs `packages: write` also in list mode, because GitHub checks the
+permissions of a reusable when the caller starts.
 
 Callers map **`SCORECARD_TOKEN`** to the reusable secret id **`repo_token`**.
 This private repo has no `SCORECARD_TOKEN`; Scorecard stays **advisory**

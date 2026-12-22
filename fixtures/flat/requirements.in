@@ -1,0 +1,2 @@
+# What the scripts and their tests import. tools.txt installs it.
+pytest==9.2.0

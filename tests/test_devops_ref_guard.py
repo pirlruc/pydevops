@@ -6,7 +6,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-WORKFLOWS = ("python-quality.yml", "python-mutation.yml", "python-package.yml")
+WORKFLOWS = (
+    "python-quality.yml",
+    "python-mutation.yml",
+    "python-package.yml",
+    "python-scripts.yml",
+)
 START = "# >>> devops_ref guard"
 END = "# <<< devops_ref guard"
 SHA = "2cef48cc06decc1db67de76ef291d346b800fbef"
@@ -24,7 +29,7 @@ def _guard(name: str) -> str:
 
 
 def test_every_copy_is_the_same() -> None:
-    """The three workflows carry the same guard text."""
+    """Every workflow carries the same guard text."""
     assert len({_guard(name) for name in WORKFLOWS}) == 1
 
 
