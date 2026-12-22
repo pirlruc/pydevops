@@ -12,7 +12,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 | `.github/scaffold` | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
 | commondevops caller pin | v6.29.0 `a67a2a71f9af7da3cea06e3ed1aed2aa25925a44`, one pin in every workflow (CI-034) |
 | containerdevops caller pin | **6.24.1** `451d04db5207cde496fc0f8737f934a21fc9e5d5` in `ci-python-image.yml` (container-image-pipeline) and `hub-description.yml` |
-| ci-python in `python-quality.yml` | `3.13.0` linux/amd64 `sha256:6450e57f…`, signed by the containerdevops pipeline. `ops-repo-ci` fails when a pin is not the newest release digest (`check_published_digests`). The rescans read the newest release and verify its signature |
+| ci-python in `python-quality.yml` | `3.14.0` linux/amd64 `sha256:d0c26f92…` (ships vulture 2.16), signed by the containerdevops pipeline. `ops-repo-ci` fails when a pin is not the newest release digest (`check_published_digests`). The rescans read the newest release and verify its signature |
 | Package version | **3.0.1** (`pyproject.toml`, not the release version) |
 
 ## Delivery status
@@ -157,6 +157,10 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
 
 ## Recent history
 
+- 2026-12-22: **3.14.1** writes back the ci-python 3.14.0 digests and moves `common-supply-chain` to the ci-supply-chain digest of commondevops v6.29.0.
+- 2026-12-22: **3.14.0**: mutation floor from the caller profile (PDO-MUT-001), root Gitleaks settings (PDO-SECRETS-001), pylint test paths (PDO-LINT-001), `vulture_deptry_gate` and `hypothesis_profile` inputs, `python-mutation.yml`, and the scheduled mutmut job repaired (mutmut 3.10.0 in the `mutation` group of `uv.lock`). Local CI runs the Radon caps of the scripts job.
+- 2026-12-22: **3.13.0** and **3.13.1**: ci-python through the containerdevops pipeline with uv in both variants; digests written back and `verify_signature` on the rescans.
+- 2026-12-21: **3.12.0**: guardrails and scaffold 1.23.0, commondevops v6.29.0, `ops-repo-ci`, the required job, the security orchestrator, and the caller harness cases.
 - 2026-11-23: **3.10.0** pins guardrails 1.17.0, scaffold 1.14.0, and containerdevops 6.7.0. ci-python sets OCI title and description. The shield job does not request `security-events: write`.
 - 2026-11-22: 3.9.0 drops the tag release job from `python-quality.yml`. Ruff check extends the project config. The support list includes 3.14. Callers grant `contents: read`.
 - 2026-11-22: `feature-python-callers` adds `container_username`, `container_token`, and `python_versions` on `python-quality.yml`, plus `python-codeql.yml` and `scripts/check-consumer-quality.sh`. Callers outside this account pass `GHCR_READ_TOKEN`. Coverage is still read from `python_version`.
@@ -225,3 +229,5 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
 *Last updated: 2026-11-07 — 3.4.0 branch. Guardrails 1.15.0. Scaffold 1.12.0. commondevops 6.0.1. ubuntu-24.04.*
 
 *Last updated: 2026-11-07 — Scorecard Code-Review, Fuzzing, and CII-Best-Practices stay open. See docs/scorecard-open-checks.md.*
+
+*Last updated: 2026-12-22 — 3.14.1 digest write-back; 3.12.0 to 3.14.0 history.*
