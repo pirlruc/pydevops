@@ -5,9 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.17.0] - 2026-12-22
+
 ### Added
 
 - `python-scripts.yml`: the pull-request gates of a repository of flat scripts with no package. The tools install from the caller's hash-locked requirements, and `scripts/python_scripts_gates.sh` runs ruff, mypy, interrogate, pydoclint, vulture, deptry, bandit and pytest with branch coverage. `scripts/scripts_floors.py` then checks the coverage, complexity and maintainability of each module against the caller profile, and fails closed on an empty report or a module radon did not measure (PY-TEST-002, PY-CPLX-001, PY-CPLX-002, CI-035, PDO-SCRIPTS-001).
+- `python-scripts.yml` `mode: scheduled`, for a schedule: pip-audit on every lock (PY-SEC-004, CI-029) and the mutation score of the staged modules against `mutation_score_min` (PY-TEST-005). `mutation_exclude` and `also_copy` adjust the staging. `devops-scheduled.yml` runs it on `fixtures/flat` (PDO-SCRIPTS-001).
 - `devops-ci.yml` runs `python-scripts.yml` on `fixtures/flat` (`scripts-smoke`), and fails a Dependabot pull request that changes `docker/` through `common-image-guard` (PDO-IMGGUARD-001). Both are in the required job.
 
 ### Changed

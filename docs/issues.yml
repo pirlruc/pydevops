@@ -1900,7 +1900,7 @@ milestones:
             guardrail_refs:
               - PY-SEC-008
       - id: PDO-SCRIPTS-001
-        status: open
+        status: done
         title: Run the Python gates on a repository of flat scripts
         decision: >-
           In the context of repositories whose Python is a folder of scripts
@@ -1971,15 +1971,16 @@ milestones:
               - PY-CPLX-002
               - CI-035
           - id: PDO-SCRIPTS-001-T3
-            status: open
+            status: done
             title: Add the scheduled mode with pip-audit and the mutation score
             instructions:
               files:
                 - .github/workflows/python-scripts.yml
-                - fixtures/harness/cases.yml
+                - scripts/python_scripts_mutation.sh
+                - .github/workflows/devops-scheduled.yml
             verification:
               - A scheduled call runs pip-audit on every listed lock and mutmut against mutation_score_min
-              - The caller harness passes the flat fixture and fails a floor above its score
+              - python_scripts_mutation.sh passes fixtures/flat and fails a copy whose weak test leaves mutants alive
             guardrail_refs:
               - PY-TEST-005
               - PY-SEC-004
@@ -2021,7 +2022,7 @@ milestones:
             guardrail_refs:
               - CI-034
       - id: PDO-IMGGUARD-001
-        status: open
+        status: done
         title: Block a Dependabot change to the image folder until it is built
         decision: >-
           In the context of the ci-python image, whose build needs secrets that a
@@ -2045,7 +2046,7 @@ milestones:
           - DOCKER-BUILD-006
         tasks:
           - id: PDO-IMGGUARD-001-T1
-            status: open
+            status: done
             title: Pin commondevops v6.30.0 and call common-image-guard
             instructions:
               files:

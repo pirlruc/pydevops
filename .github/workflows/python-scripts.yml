@@ -7,10 +7,19 @@
 # pydoclint, vulture and deptry, bandit, pytest with branch coverage, and the
 # floors of each module from the caller profile (PY-TEST-002, PY-CPLX-001,
 # PY-CPLX-002). A local check runs the same file (CI-008).
+# mode: scheduled is for a schedule or workflow_dispatch, never a pull request:
+# pip-audit on every lock (PY-SEC-004, CI-029) and the mutation score in
+# scripts/python_scripts_mutation.sh (PY-TEST-005).
 name: Python Scripts (Reusable)
 on:
   workflow_call:
     inputs:
+      mode:
+        description: >-
+          gates for a pull request, or scheduled for pip-audit and the mutation
+          score. Another value fails.
+        type: string
+        default: gates
       devops_repository:
         description: >-
           DevOps owner/name. Required for callers other than pirlruc/pydevops.
@@ -56,6 +65,18 @@ on:
           docs/guardrail-deviations.yml records
         type: string
         default: ''
+      mutation_exclude:
+        description: >-
+          Scheduled mode: module or test paths, one per line, that mutmut cannot
+          run, such as a module that the tests load by its file path
+        type: string
+        default: ''
+      also_copy:
+        description: >-
+          Scheduled mode: paths, one per line, that the tests read, copied next to
+          the staged code
+        type: string
+        default: ''
       python_version:
         description: Python version for the tools and the tests
         type: string
@@ -79,9 +100,10 @@ permissions: {}
 
 jobs:
   gates:
-    name: Python script gates
+    name: Python scripts (${{ inputs.mode }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # mutmut runs the tests once per mutant.
+    timeout-minutes: ${{ inputs.mode == 'scheduled' && 90 || 20 }}
     permissions:
       contents: read
     steps:
@@ -89,6 +111,14 @@ jobs:
         uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
         with:
           egress-policy: audit
+      - name: Check the mode
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          case "${MODE}" in
+            gates | scheduled) ;;
+            *) echo "::error::mode must be gates or scheduled, not '${MODE}'"; exit 1 ;;
+          esac
       - name: Resolve the DevOps checkout
         id: coords
         env:
@@ -171,6 +201,7 @@ jobs:
           uv pip install --python "${RUNNER_TEMP}/gates" --require-hashes "${args[@]}"
           echo "${RUNNER_TEMP}/gates/bin" >> "${GITHUB_PATH}"
       - name: Run the gates
+        if: inputs.mode == 'gates'
         working-directory: ${{ inputs.working_directory }}
         env:
           SCRIPTS: ${{ inputs.scripts }}
@@ -178,3 +209,58 @@ jobs:
           PROFILE: ${{ inputs.profile }}
           RECORDED_MI: ${{ inputs.recorded_mi }}
         run: DEVOPS="${GITHUB_WORKSPACE}/.devops" bash "${GITHUB_WORKSPACE}/.devops/scripts/python_scripts_gates.sh"
+      # An advisory can appear without a code change (CI-029).
+      - name: Audit every lock
+        if: inputs.mode == 'scheduled'
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          LOCKS: ${{ inputs.locks }}
+        run: |
+          set -euo pipefail
+          if ! command -v pip-audit >/dev/null; then
+            echo "::error::pip-audit is not in the locks. Add it to the tool requirements."
+            exit 1
+          fi
+          status=0
+          while IFS= read -r lock; do
+            if [ -n "${lock}" ]; then
+              echo "==> pip-audit ${lock}"
+              pip-audit --disable-pip --require-hashes --requirement "${lock}" || status=1
+            fi
+          done < <(printf '%s\n' "${LOCKS}" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+          exit "${status}"
+      # A finding in the audit does not hide the score.
+      - name: Mutation score
+        if: inputs.mode == 'scheduled' && (success() || failure())
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          SCRIPTS: ${{ inputs.scripts }}
+          EXCLUDE: ${{ inputs.exclude }}
+          MUTATION_EXCLUDE: ${{ inputs.mutation_exclude }}
+          ALSO_COPY: ${{ inputs.also_copy }}
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          set -euo pipefail
+          if ! command -v mutmut >/dev/null; then
+            echo "::error::mutmut is not in the locks. Add it to the tool requirements."
+            exit 1
+          fi
+          DEVOPS="${GITHUB_WORKSPACE}/.devops" MUTMUT_STATS_OUT="${RUNNER_TEMP}/mutmut-cicd-stats.json" \
+            bash "${GITHUB_WORKSPACE}/.devops/scripts/python_scripts_mutation.sh"
+      # A suffix can hold a slash, which an artifact name cannot (CI-058).
+      - name: Name the results
+        if: inputs.mode == 'scheduled' && always()
+        id: names
+        env:
+          SUFFIX: ${{ inputs.concurrency_suffix }}
+        run: |
+          clean="$(printf '%s' "${SUFFIX}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "suffix=${clean:+-${clean}}" >>"${GITHUB_OUTPUT}"
+      - name: Upload the mutation results
+        if: inputs.mode == 'scheduled' && always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: python-scripts-mutmut${{ steps.names.outputs.suffix }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/mutmut-cicd-stats.json

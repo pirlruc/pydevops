@@ -299,9 +299,24 @@ project instead.
 
   [`fixtures/flat`](../fixtures/flat) is a complete caller.
 
+`mode: scheduled` is for a `schedule` or `workflow_dispatch` caller, never a pull request, because
+its result can change without a code change (CI-029):
+
+- `pip-audit --disable-pip --require-hashes` runs on every file in `locks` (PY-SEC-004). A
+  finding fails the job but does not stop the mutation step.
+- [`scripts/python_scripts_mutation.sh`](../scripts/python_scripts_mutation.sh) stages the
+  authored modules under `src/` and the `test_*.py` files and `conftest.py` under `tests/` in a
+  temporary folder, because mutmut names a module after its path. `mutation_exclude` leaves out a
+  module or test that mutmut cannot run, such as a module that the tests load by its file path.
+  `also_copy` copies data that the tests read. The score must meet `mutation_score_min` in
+  `profile` (PY-TEST-005), and `mutmut-cicd-stats.json` is uploaded as `python-scripts-mutmut`.
+- The locks must include `pip-audit` and `mutmut`; without them the step fails with that message.
+- A mutant in a module that no test runs counts as `no_tests`, not as survived, so the score does
+  not see untested code. The gates mode fails that code on its coverage floor.
+
 | Item | Value |
 | --- | --- |
-| Inputs | `devops_repository`, `devops_ref` (CI-034, as for `python-quality.yml`), `working_directory` (default `.`), `scripts` (default `scripts`), `exclude`, `locks` (default `.github/dependencies/ci-python/requirements.txt`, one path per line), `profile` (default `docs/guardrails/python/profile.thresholds.yml`), `recorded_mi` (`PATH=VALUE` lines that the caller's deviations record), `python_version` (default `3.13`), `concurrency_suffix` |
+| Inputs | `mode` (`gates` or `scheduled`, default `gates`), `devops_repository`, `devops_ref` (CI-034, as for `python-quality.yml`), `working_directory` (default `.`), `scripts` (default `scripts`), `exclude`, `mutation_exclude`, `also_copy`, `locks` (default `.github/dependencies/ci-python/requirements.txt`, one path per line), `profile` (default `docs/guardrails/python/profile.thresholds.yml`), `recorded_mi` (`PATH=VALUE` lines that the caller's deviations record), `python_version` (default `3.13`), `concurrency_suffix` |
 | Secret | `checkout_token` (optional, for a private DevOps checkout) |
 | Permissions | Workflow `{}`; the job needs `contents: read` (CI-052) |
 
@@ -319,6 +334,9 @@ jobs:
       exclude: |
         scripts/vendored_module.py
 ```
+
+A second caller runs the scheduled mode on a `schedule` trigger with the same inputs and
+`mode: scheduled`.
 
 ## This DevOps repository only
 
@@ -354,7 +372,8 @@ ______________________________________________________________________
 commondevops security orchestrator (workflow lint, OpenSSF Scorecard, token audit, and rescans of
 the images in the newest release, with their signatures verified), mutation testing through
 `python-mutation.yml`, and the **Python EOL watch**. The mutation call passes the vendored
-`scripts/python.profile.thresholds.yml` and a stricter `min_score` of 85. The `registry` job calls
+`scripts/python.profile.thresholds.yml` and a stricter `min_score` of 85. `scheduled-scripts` runs
+`python-scripts.yml` in `mode: scheduled` on `fixtures/flat`. The `registry` job calls
 containerdevops `container-registry-sweep` for `ci-python` in list mode: it names the old `ci-run-*`
 handoff versions that no tagged index references and deletes nothing.
 
