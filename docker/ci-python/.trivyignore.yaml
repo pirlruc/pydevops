@@ -1,3 +1,26 @@
-# Review: 2026-11-22. braces GHSA-vfj7-8cjw-p6xm was withdrawn on
-# 2026-10-23. The list is empty.
-vulnerabilities: []
+# ci-python library scan. Review: 2027-01-20.
+#
+# setuptools 70.3.0 is not installed. It is listed by the CycloneDX SBOMs that
+# pip ships (pip/_vendor/bom.cdx.json) and that virtualenv ships for its
+# embedded pip wheel. pip vendors only pkg_resources/__init__.py from that
+# release. The advisories are in setuptools.package_index (CVE-2025-47273),
+# the sdist FileList (CVE-2026-59890) and the Windows legacy wheel install
+# (GHSA-xmj3-9gf7-h52w), none of which is in the image. pip stays because
+# pip-audit imports it. Trivy reads no file path for an SBOM component, so each
+# entry is scoped to the purl instead. The scan workflow takes no VEX file.
+vulnerabilities:
+  - id: CVE-2025-47273
+    purls:
+      - pkg:pypi/setuptools@70.3.0
+    expired_at: 2027-01-20
+    statement: Vendored pkg_resources only; package_index absent. deviation SC-TRIAGE-001
+  - id: CVE-2026-59890
+    purls:
+      - pkg:pypi/setuptools@70.3.0
+    expired_at: 2027-01-20
+    statement: Vendored pkg_resources only; sdist FileList absent. deviation SC-TRIAGE-001
+  - id: GHSA-xmj3-9gf7-h52w
+    purls:
+      - pkg:pypi/setuptools@70.3.0
+    expired_at: 2027-01-20
+    statement: Vendored pkg_resources only; legacy wheel install absent. deviation SC-TRIAGE-001

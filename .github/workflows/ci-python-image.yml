@@ -1,3 +1,9 @@
+# Thin caller: builds, scans and publishes ghcr.io/pirlruc/ci-python (and Docker
+# Hub). Debian owns the unsuffixed tag. The job graph is the containerdevops
+# image pipeline: lint, build, structure test, a blocking library scan with the
+# repository ignore file, advisory os,library posture scans, then publish and
+# the release digests. A release publishes only when docker/ci-python/ changed
+# since the last tag that published.
 name: CI Python Image
 
 on:
@@ -10,199 +16,65 @@ on:
       - ".github/workflows/ci-python-image.yml"
   workflow_dispatch:
     inputs:
+      blocking:
+        description: Fail the job on gate errors
+        type: boolean
+        default: true
       publish:
+        description: Publish to GHCR and Docker Hub (a release also publishes)
         type: boolean
         default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Only a pull request run is safe to cancel. The others can publish.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
-  lint:
-    permissions:
-      contents: read
-      packages: read
-      security-events: write
-    uses: pirlruc/containerdevops/.github/workflows/container-lint.yml@ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-    with:
-      dockerfile: docker/ci-python/Dockerfile
-      working_directory: .
-      scripts_ref: ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-      runner_image: ""
-      run_infra_lint: false
-      run_secrets_scan: true
-      blocking: true
-
-  build:
-    needs: [lint]
-    permissions:
-      contents: read
-      packages: write
-    uses: pirlruc/containerdevops/.github/workflows/container-build.yml@ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-    with:
-      context: docker/ci-python
-      dockerfile: docker/ci-python/Dockerfile
-      image_name: ci-python:ci
-      image_title: ci-python
-      image_description: >-
-        Python quality toolchain. Debian 13. Non-root 1000:1000.
-      image_documentation: https://github.com/pirlruc/pydevops
-      image_url: https://hub.docker.com/r/pirlruc/ci-python
-      artifact_name: container-image-ci-python
-      handoff_package: ci-python
-      scripts_ref: ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-      blocking: true
-      size_class: ci_toolchain
-      dhi_login: true
-      structure_test_config: docker/ci-python/container-structure-test.yml
-      ignorefile: docker/ci-python/.trivyignore.yaml
-    secrets:
-      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-
-  build-alpine:
-    needs: [lint]
-    permissions:
-      contents: read
-      packages: write
-    uses: pirlruc/containerdevops/.github/workflows/container-build.yml@ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-    with:
-      context: docker/ci-python
-      dockerfile: docker/ci-python/Dockerfile.alpine
-      image_name: ci-python:ci-alpine
-      image_title: ci-python
-      image_description: >-
-        Python quality toolchain. Alpine 3.24. Non-root 1000:1000.
-      image_documentation: https://github.com/pirlruc/pydevops
-      image_url: https://hub.docker.com/r/pirlruc/ci-python
-      artifact_name: container-image-ci-python-alpine
-      handoff_package: ci-python
-      scripts_ref: ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-      blocking: true
-      size_class: ci_toolchain
-      dhi_login: true
-      structure_test_config: docker/ci-python/container-structure-test.yml
-      ignorefile: docker/ci-python/.trivyignore.yaml
-    secrets:
-      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-
-  scan-posture:
-    needs: build
-    permissions:
-      actions: read
-      contents: read
-      security-events: write
-      packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-scan.yml@ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-    with:
-      image: ${{ format('ghcr.io/{0}/{1}@{2}', github.repository_owner, needs.build.outputs.handoff_package, needs.build.outputs.digest) }}
-      results_artifact: container-scan-posture-debian
-      sarif_category: trivy-posture-debian
-      scripts_ref: ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-      pkg_types: os,library
-      ignorefile: none
-      blocking: false
-
-  scan-posture-alpine:
-    needs: build-alpine
-    permissions:
-      actions: read
-      contents: read
-      security-events: write
-      packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-scan.yml@ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-    with:
-      image: ${{ format('ghcr.io/{0}/{1}@{2}', github.repository_owner, needs.build-alpine.outputs.handoff_package, needs.build-alpine.outputs.digest) }}
-      results_artifact: container-scan-posture-alpine
-      sarif_category: trivy-posture-alpine
-      scripts_ref: ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-      pkg_types: os,library
-      ignorefile: none
-      blocking: false
-
-  publish:
-    needs: [build]
-    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
-    uses: pirlruc/containerdevops/.github/workflows/container-publish.yml@ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-    with:
-      context: docker/ci-python
-      dockerfile: docker/ci-python/Dockerfile
-      image_name: ci-python
-      dockerhub_image: pirlruc/ci-python
-      scripts_ref: ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-      platforms: linux/amd64
-      tag_suffix: -debian
-      tag_alias_unsuffixed: true
-      tag_latest: ${{ github.event_name != 'release' || github.event.release.prerelease == false }}
-      environment: ${{ github.event_name == 'release' && 'release' || '' }}
-      image_title: ci-python
-      image_description: Python quality toolchain. Debian 13. Non-root 1000:1000.
-      dockerhub_readme: docs/docker-hub.md
-      dockerhub_short_description: Python quality toolchain for CI jobs
-      sign: ${{ github.event.repository.visibility == 'public' }}
-      blocking: true
-      dhi_login: true
-      verify_command: ruff --version
-      source_image: ${{ format('ghcr.io/{0}/{1}@{2}', github.repository_owner, needs.build.outputs.handoff_package, needs.build.outputs.digest) }}
-    secrets:
-      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-
-  publish-alpine:
-    needs: [build-alpine]
-    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish)
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
-    uses: pirlruc/containerdevops/.github/workflows/container-publish.yml@ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-    with:
-      context: docker/ci-python
-      dockerfile: docker/ci-python/Dockerfile.alpine
-      image_name: ci-python
-      dockerhub_image: pirlruc/ci-python
-      scripts_ref: ae9dbee9e4537bd3a0b533de3bad011cb44b201e # 6.8.0
-      platforms: linux/amd64
-      tag_suffix: -alpine
-      tag_alias_unsuffixed: false
-      tag_latest: ${{ github.event_name != 'release' || github.event.release.prerelease == false }}
-      environment: ${{ github.event_name == 'release' && 'release' || '' }}
-      image_title: ci-python
-      image_description: Python quality toolchain. Alpine 3.24. Non-root 1000:1000.
-      sign: ${{ github.event.repository.visibility == 'public' }}
-      blocking: true
-      dhi_login: true
-      verify_command: ruff --version
-      source_image: ${{ format('ghcr.io/{0}/{1}@{2}', github.repository_owner, needs.build-alpine.outputs.handoff_package, needs.build-alpine.outputs.digest) }}
-    secrets:
-      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-
-  release-digests:
-    needs: [publish, publish-alpine]
-    # !cancelled() makes the result checks below the condition (CI-071).
+  pipeline:
     if: >-
-      !cancelled() &&
-      github.event_name == 'release' &&
-      needs.publish.result == 'success' &&
-      needs.publish-alpine.result == 'success'
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
       contents: write
-      packages: read
-    uses: pirlruc/commondevops/.github/workflows/common-release-digests.yml@a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
+      packages: write
+      actions: read
+      security-events: write
+      id-token: write
+      attestations: write
+    uses: pirlruc/containerdevops/.github/workflows/container-image-pipeline.yml@451d04db5207cde496fc0f8737f934a21fc9e5d5 # 6.24.1
     with:
-      images: >-
-        ghcr.io/${{ github.repository_owner }}/ci-python:${{ github.event.release.tag_name }}
-        ghcr.io/${{ github.repository_owner }}/ci-python:${{ github.event.release.tag_name }}-debian
-        ghcr.io/${{ github.repository_owner }}/ci-python:${{ github.event.release.tag_name }}-alpine
+      image_name: ci-python
+      release_paths: docker/ci-python/
+      context: docker/ci-python
+      dockerfile: docker/ci-python/Dockerfile
+      dockerfile_alpine: docker/ci-python/Dockerfile.alpine
+      structure_test_config: docker/ci-python/container-structure-test.yml
+      ignorefile: docker/ci-python/.trivyignore.yaml
+      description: >-
+        Python quality toolchain: quality CLIs, jscpd, syft, grype, cloc,
+        jq. Debian 13. Non-root 1000:1000, linux/amd64.
+      description_alpine: >-
+        Python quality toolchain: quality CLIs, jscpd, syft, grype, cloc,
+        jq. Alpine 3.24. Non-root 1000:1000, linux/amd64.
+      dockerhub_image: pirlruc/ci-python
+      dockerhub_readme: docs/docker-hub.md
+      dockerhub_short_description: Python quality toolchain for CI jobs
+      documentation_url: https://github.com/pirlruc/pydevops
+      verify_command: ruff --version
+      unsuffixed_owner: debian
+      vendor_vex: true
+      dhi_login: true
+      # devops-ci.yml runs the shared infra lint.
+      run_infra_lint: false
+      tag_latest: ${{ github.event_name != 'release' || github.event.release.prerelease == false }}
+      scripts_ref: 451d04db5207cde496fc0f8737f934a21fc9e5d5 # 6.24.1
+      blocking: ${{ github.event_name != 'workflow_dispatch' || inputs.blocking }}
+      publish: ${{ github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

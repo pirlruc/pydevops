@@ -20,7 +20,7 @@ RUN /usr/local/bin/uv venv /opt/quality --python /usr/bin/python3 \
 FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647
 
 LABEL org.opencontainers.image.title="ci-python" \
-      org.opencontainers.image.description="Python quality toolchain: uv, quality CLIs, jscpd, syft, grype, cloc, jq. Debian 13. Non-root 1000:1000, linux/amd64." \
+      org.opencontainers.image.description="Python quality toolchain: quality CLIs, jscpd, syft, grype, cloc, jq. Debian 13. Non-root 1000:1000, linux/amd64." \
       org.opencontainers.image.source="https://github.com/pirlruc/pydevops" \
       org.opencontainers.image.vendor="pirlruc" \
       org.opencontainers.image.licenses="MIT"
@@ -34,7 +34,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       cloc=2.04-1 \
       jq=1.8.2-1+deb13u0+dhi1 \
-      git=1:2.47.3-0+deb13u1+dhi2 \
+      git=1:2.47.3-0+deb13u1+dhi4 \
       ca-certificates=20250419+deb13u1+dhi0 \
  && rm -rf /var/lib/apt/lists/* \
  && if ! id -u 1000 >/dev/null 2>&1; then \
