@@ -23,12 +23,11 @@ bash scripts/check-threshold-drift.sh
 echo "==> hash locks install whole (CI-039)"
 # A lock that misses a transitive pin fails only here or on the next schedule.
 # mutmut is in the mutation group of uv.lock, which uv sync installs.
-for lock in .github/dependencies/dast-python/requirements.txt; do
-    venv="$(mktemp -d)"
-    uv venv -q --python 3.13 "${venv}"
-    uv pip install -q --dry-run --python "${venv}/bin/python" --require-hashes -r "${lock}"
-    rm -rf "${venv}"
-done
+lock=.github/dependencies/dast-python/requirements.txt
+venv="$(mktemp -d)"
+uv venv -q --python 3.13 "${venv}"
+uv pip install -q --dry-run --python "${venv}/bin/python" --require-hashes -r "${lock}"
+rm -rf "${venv}"
 
 echo "==> scripts package (pytest, pylint, interrogate)"
 uv sync --quiet --locked
