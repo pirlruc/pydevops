@@ -51,6 +51,8 @@ jobs:
       check_schedule_liveness: true
       check_workflow_policy: true
       check_workflow_jobs: true
+      # Pins of ci-python must be the newest published digest (CI-062).
+      check_published_digests: true
       pinned_link_lint: true
     secrets:
       repo_token: ${{ secrets.SCORECARD_TOKEN }}

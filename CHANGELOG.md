@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.13.1] - 2026-12-22
+
+### Changed
+
+- The `python-quality.yml` jobs run in ci-python 3.13.0 (linux/amd64 `sha256:6450e57f…`), which ships uv. `scripts/check-consumer-quality.sh` and the registry docs pin the same release (PDO-WAVE6-001-T4).
+- The weekly rescans of ci-python verify the cosign signature of the image they scan. Self-CI fails when a ci-python pin is not the newest published digest (CI-062).
+
 ## [3.13.0] - 2026-12-22
 
 ### Changed: stricter, can turn a caller red

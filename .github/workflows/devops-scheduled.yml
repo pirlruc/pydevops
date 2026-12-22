@@ -25,13 +25,13 @@ jobs:
       scripts_ref: a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
       rescans: |
         [
-          {"release_image":"ghcr.io/pirlruc/ci-python","pkg_types":"library","ignorefile":"docker/ci-python/.trivyignore.yaml","results_artifact":"published-ci-python-scan","sarif_category":"trivy-ci-python","blocking":true},
-          {"release_image":"ghcr.io/pirlruc/ci-python","tag_suffix":"-alpine","pkg_types":"library","ignorefile":"docker/ci-python/.trivyignore.yaml","results_artifact":"published-ci-python-alpine-scan","sarif_category":"trivy-ci-python-alpine","blocking":true}
+          {"release_image":"ghcr.io/pirlruc/ci-python","pkg_types":"library","ignorefile":"docker/ci-python/.trivyignore.yaml","results_artifact":"published-ci-python-scan","sarif_category":"trivy-ci-python","blocking":true,"verify_signature":true},
+          {"release_image":"ghcr.io/pirlruc/ci-python","tag_suffix":"-alpine","pkg_types":"library","ignorefile":"docker/ci-python/.trivyignore.yaml","results_artifact":"published-ci-python-alpine-scan","sarif_category":"trivy-ci-python-alpine","blocking":true,"verify_signature":true}
         ]
       posture_rescans: |
         [
-          {"release_image":"ghcr.io/pirlruc/ci-python","pkg_types":"os,library","ignorefile":"none","results_artifact":"published-posture-debian","sarif_category":"trivy-posture-debian"},
-          {"release_image":"ghcr.io/pirlruc/ci-python","tag_suffix":"-alpine","pkg_types":"os,library","ignorefile":"none","results_artifact":"published-posture-alpine","sarif_category":"trivy-posture-alpine"}
+          {"release_image":"ghcr.io/pirlruc/ci-python","pkg_types":"os,library","ignorefile":"none","results_artifact":"published-posture-debian","sarif_category":"trivy-posture-debian","verify_signature":true},
+          {"release_image":"ghcr.io/pirlruc/ci-python","tag_suffix":"-alpine","pkg_types":"os,library","ignorefile":"none","results_artifact":"published-posture-alpine","sarif_category":"trivy-posture-alpine","verify_signature":true}
         ]
     secrets:
       repo_token: ${{ secrets.SCORECARD_TOKEN }}
