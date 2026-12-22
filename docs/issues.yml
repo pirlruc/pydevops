@@ -1950,3 +1950,39 @@ milestones:
               - The design names each input and the copied file it replaces in the three documentation repositories
             guardrail_refs:
               - CI-008
+      - id: PDO-REFGUARD-001
+        status: done
+        title: Accept only a commit or a tag as devops_ref in jobs that hold secrets
+        decision: >-
+          In the context of the reusables that check out pydevops at a caller
+          input, facing a resolution step that refuses only an empty input, we
+          decided to accept a full commit SHA or a release tag, to achieve the
+          CI-034 rule for jobs that hold secrets, accepting three inline copies
+          that a test keeps equal.
+        overview:
+          problem: >-
+            python-quality, python-mutation and python-package refuse an empty
+            devops_ref from another repository, but accept a branch name. Their
+            jobs hold the checkout, caller and container tokens.
+          goal: >-
+            A branch name as devops_ref fails the resolution step, and a test
+            proves the three copies are equal and correct.
+        acceptance_criteria:
+          - A branch name as devops_ref fails before any pydevops code runs
+          - The three guard copies are equal, and a test fails when one differs
+        guardrail_refs:
+          - CI-034
+        tasks:
+          - id: PDO-REFGUARD-001-T1
+            status: done
+            title: Add the guard to the three resolution steps
+            instructions:
+              files:
+                - .github/workflows/python-quality.yml
+                - .github/workflows/python-mutation.yml
+                - .github/workflows/python-package.yml
+                - tests/test_devops_ref_guard.py
+            verification:
+              - uv run pytest tests/test_devops_ref_guard.py passes, and fails on the previous workflows
+            guardrail_refs:
+              - CI-034

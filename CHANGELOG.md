@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed: stricter, can turn a caller red
+
+- `python-quality.yml`, `python-mutation.yml` and `python-package.yml` accept `devops_ref` only as a full commit SHA or a release tag such as `3.15.0`. A branch name fails the job, because these jobs hold secrets (CI-034, PDO-REFGUARD-001).
+
+### Added
+
+- `tests/test_devops_ref_guard.py` checks that the three copies of the guard are equal and runs it against good and bad refs.
+
 ## [3.15.0] - 2026-12-22
 
 ### Added

@@ -258,6 +258,22 @@ jobs:
               exit 1
             fi
           fi
+          # >>> devops_ref guard (CI-034): these jobs hold secrets, so only a
+          # full commit SHA or a release tag is accepted, never a branch name.
+          ok=no
+          case "${ref}" in
+            *[!0-9a-f]*) ;;
+            *) if [ "${#ref}" -eq 40 ]; then ok=yes; fi ;;
+          esac
+          case "${ref}" in
+            [0-9]*.[0-9]*.[0-9]*)
+              case "${ref}" in *[!0-9.]*) ;; *) ok=yes ;; esac ;;
+          esac
+          if [ "${ok}" != yes ]; then
+            echo "::error::CI-034: devops_ref must be a full commit SHA or a release tag such as 3.15.0, not '${ref}'"
+            exit 1
+          fi
+          # <<< devops_ref guard
           echo "repository=${repo}" >> "${GITHUB_OUTPUT}"
           echo "ref=${ref}" >> "${GITHUB_OUTPUT}"
           python3 - <<'PY'
