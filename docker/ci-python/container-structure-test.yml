@@ -7,6 +7,10 @@ commandTests:
     command: "ruff"
     args: ["--version"]
     exitCode: 0
+  - name: uv
+    command: "uv"
+    args: ["--version"]
+    exitCode: 0
   - name: node
     command: "node"
     args: ["--version"]

@@ -1,4 +1,8 @@
-# ci-python library scan. Review: 2027-01-20.
+# ci-python library scan. Review: 2027-01-05.
+#
+# uv 0.14.0, the newest release, links the Rust rsa crate 0.9.10. CVE-2023-49092
+# is a timing side channel in RSA decryption with a private key, which uv does
+# not do in this image; rsa 0.10.0 fixes it and no uv release ships it yet.
 #
 # setuptools 70.3.0 is not installed. It is listed by the CycloneDX SBOMs that
 # pip ships (pip/_vendor/bom.cdx.json) and that virtualenv ships for its
@@ -9,18 +13,23 @@
 # pip-audit imports it. Trivy reads no file path for an SBOM component, so each
 # entry is scoped to the purl instead. The scan workflow takes no VEX file.
 vulnerabilities:
-  - id: CVE-2025-47273
+  - id: CVE-2025-47273  # deviation: SC-TRIAGE-001
     purls:
-      - pkg:pypi/setuptools@70.3.0
-    expired_at: 2027-01-20
-    statement: Vendored pkg_resources only; package_index absent. deviation SC-TRIAGE-001
-  - id: CVE-2026-59890
+      - pkg:pypi/setuptools@70.3.0  # deviation: SC-TRIAGE-001
+    expired_at: 2027-01-05  # deviation: SC-TRIAGE-001
+    statement: Vendored pkg_resources only; package_index absent.  # deviation: SC-TRIAGE-001
+  - id: CVE-2026-59890  # deviation: SC-TRIAGE-001
     purls:
-      - pkg:pypi/setuptools@70.3.0
-    expired_at: 2027-01-20
-    statement: Vendored pkg_resources only; sdist FileList absent. deviation SC-TRIAGE-001
-  - id: GHSA-xmj3-9gf7-h52w
+      - pkg:pypi/setuptools@70.3.0  # deviation: SC-TRIAGE-001
+    expired_at: 2027-01-05  # deviation: SC-TRIAGE-001
+    statement: Vendored pkg_resources only; sdist FileList absent.  # deviation: SC-TRIAGE-001
+  - id: GHSA-xmj3-9gf7-h52w  # deviation: SC-TRIAGE-001
     purls:
-      - pkg:pypi/setuptools@70.3.0
-    expired_at: 2027-01-20
-    statement: Vendored pkg_resources only; legacy wheel install absent. deviation SC-TRIAGE-001
+      - pkg:pypi/setuptools@70.3.0  # deviation: SC-TRIAGE-001
+    expired_at: 2027-01-05  # deviation: SC-TRIAGE-001
+    statement: Vendored pkg_resources only; legacy wheel install absent.  # deviation: SC-TRIAGE-001
+  - id: CVE-2023-49092  # deviation: SC-TRIAGE-001
+    paths:
+      - usr/local/bin/uv  # deviation: SC-TRIAGE-001
+    expired_at: 2027-01-05  # deviation: SC-TRIAGE-001
+    statement: rsa 0.9.10 statically linked in uv; no uv release with rsa 0.10.0.  # deviation: SC-TRIAGE-001

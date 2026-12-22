@@ -20,7 +20,7 @@ RUN /usr/local/bin/uv venv /opt/quality --python /usr/bin/python3 \
 FROM dhi.io/python:3.13-debian13-dev@sha256:18f6171c15cd8c20ee977114a210b65d699485d62f5b63961a96b8f8f44bd647
 
 LABEL org.opencontainers.image.title="ci-python" \
-      org.opencontainers.image.description="Python quality toolchain: quality CLIs, jscpd, syft, grype, cloc, jq. Debian 13. Non-root 1000:1000, linux/amd64." \
+      org.opencontainers.image.description="Python quality toolchain: uv, quality CLIs, jscpd, syft, grype, cloc, jq. Debian 13. Non-root 1000:1000, linux/amd64." \
       org.opencontainers.image.source="https://github.com/pirlruc/pydevops" \
       org.opencontainers.image.vendor="pirlruc" \
       org.opencontainers.image.licenses="MIT"
@@ -54,6 +54,8 @@ COPY --from=dhi.io/grype:0-debian13@sha256:ff054f8bcdeef62bdffd0d618d5758fda8eba
   /usr/bin/grype /usr/local/bin/grype
 COPY --from=dhi.io/node:24-debian13-dev@sha256:b9990c7e1497a64a023bd19e879fe7b7756b6677e96519187d391c528223d6e6 \
   /usr/bin/node /usr/local/bin/node
+COPY --from=dhi.io/uv:0-debian13@sha256:e1409c5a487d0b44b55776aa1f69984ab7751f6b414d589a6f2ff59bb943c82f \
+  /uv /usr/local/bin/uv
 COPY --from=jscpd --chown=1000:1000 /opt/jscpd /opt/jscpd
 COPY --from=quality --chown=1000:1000 /opt/quality /opt/quality
 

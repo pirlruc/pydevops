@@ -9,6 +9,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 - A caller with a `src/` directory has its coverage measured on `src`. With `--cov=.`, a module no test imported never reached the report, so it did not lower the figure. It now counts as missed, and tests are no longer counted (PY-TEST-002, PDO-COVSRC-001).
 
+### Added
+
+- ci-python ships `uv` on `PATH` in the Debian and Alpine images, so a job can run `uv sync` in the image (PDO-IMG-003).
+
+### Changed
+
+- `ci-python-image.yml` calls the containerdevops image pipeline (6.24.1). A release publishes only after a blocking library scan with `docker/ci-python/.trivyignore.yaml`, dockle and the structure test pass, and only when `docker/ci-python/` changed since the last tag that published. Before, each release republished both images behind only the advisory scan (PDO-IMG-002).
+- `hub-description.yml` calls containerdevops 6.24.1. Every containerdevops pin is 6.24.1 (PDO-WAVE6-001-T2).
+- The library ignore lists setuptools 70.3.0, which only the SBOMs that pip and virtualenv ship report, and the rsa crate in the uv binary. Each entry expires on 2027-01-05 and cites the SC-TRIAGE-001 deviation in `docs/guardrail-deviations.yml`.
+
 ### Fixed
 
 - The harness case of `python-release` passes on the fixture and fails on a missing directory. On a branch the call builds and attests, and it publishes nothing.

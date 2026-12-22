@@ -56,10 +56,10 @@ jobs:
       structure_test_config: docker/ci-python/container-structure-test.yml
       ignorefile: docker/ci-python/.trivyignore.yaml
       description: >-
-        Python quality toolchain: quality CLIs, jscpd, syft, grype, cloc,
+        Python quality toolchain: uv, quality CLIs, jscpd, syft, grype, cloc,
         jq. Debian 13. Non-root 1000:1000, linux/amd64.
       description_alpine: >-
-        Python quality toolchain: quality CLIs, jscpd, syft, grype, cloc,
+        Python quality toolchain: uv, quality CLIs, jscpd, syft, grype, cloc,
         jq. Alpine 3.24. Non-root 1000:1000, linux/amd64.
       dockerhub_image: pirlruc/ci-python
       dockerhub_readme: docs/docker-hub.md
@@ -68,6 +68,9 @@ jobs:
       verify_command: ruff --version
       unsuffixed_owner: debian
       vendor_vex: true
+      # dill and isort ship a settings.py module, which dockle reads as a
+      # credential file by name. Neither holds a credential.
+      dockle_accept_files: settings.py
       dhi_login: true
       # devops-ci.yml runs the shared infra lint.
       run_infra_lint: false
