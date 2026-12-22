@@ -12,7 +12,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 | `.github/scaffold` | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
 | commondevops caller pin | v6.31.0 `080d079a8e18be2ee4fb617e5204cc9a5368a6e1`, one pin in every workflow (CI-034). `ops-repo-ci` runs `check_rescan_parity` |
 | containerdevops caller pin | **6.26.0** `3c61eb4aecb95e65638d79f125a109e4bfba20b9` in `ci-python-image.yml` (container-image-pipeline), `hub-description.yml` and the registry sweep |
-| ci-python in `python-quality.yml` | `3.14.0` linux/amd64 `sha256:d0c26f92…` (ships vulture 2.16), signed by the containerdevops pipeline. `ops-repo-ci` fails when a pin is not the newest release digest (`check_published_digests`). The rescans read the newest release and verify its signature |
+| ci-python in `python-quality.yml` | `3.18.0` linux/amd64 `sha256:b98a5246…` (ships vulture 2.16; one uid and gid 1000 entry), signed by the containerdevops pipeline. `ops-repo-ci` fails when a pin is not the newest release digest (`check_published_digests`). The rescans read the newest release and verify its signature |
 | Package version | **3.0.1** (`pyproject.toml`, not the release version) |
 
 ## Delivery status

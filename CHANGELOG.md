@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.18.1] - 2026-12-22
+
+### Changed
+
+- `python-quality.yml`, `scripts/check-consumer-quality.sh` and the image docs pin ci-python 3.18.0: Debian index `sha256:e96b8d92…`, linux/amd64 `sha256:b98a5246…`; Alpine index `sha256:f1dbc381…`, linux/amd64 `sha256:8015260a…` (CI-062). Both indexes pass `cosign verify` with the containerdevops publish identity.
+
 ## [3.18.0] - 2026-12-22
 
 ### Changed
