@@ -13,7 +13,7 @@ APP="$(cd "${APP}" && pwd)"
 SCRIPT_DIR="$(dirname "$0")"
 SCRIPT_DIR="$(cd "${SCRIPT_DIR}" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-IMAGE="${PYDEVOPS_CONSUMER_IMAGE:-ghcr.io/pirlruc/ci-python@sha256:6450e57fda692bc870c959899922b944dee5efa9213ec92d491f22c3f59f051b}"
+IMAGE="${PYDEVOPS_CONSUMER_IMAGE:-ghcr.io/pirlruc/ci-python@sha256:d0c26f92e7d19ae6f86a7d9405da548b83d4432e74e727f6ab01b419aaf622a4}"
 
 if ! command -v docker >/dev/null 2>&1; then
     echo "docker is required" >&2

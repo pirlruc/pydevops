@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.14.1] - 2026-12-22
+
+### Changed
+
+- `python-quality.yml` runs the static, supply-chain and test jobs in the ci-python 3.14.0 `linux/amd64` manifest `sha256:d0c26f92…`, which ships vulture 2.16 for `vulture_deptry_gate`. The Hub and Packages pages list 3.14.0.
+- `common-supply-chain.yml` runs in the ci-supply-chain digest that commondevops v6.29.0 uses.
+
 ## [3.14.0] - 2026-12-22
 
 ### Changed: stricter, can turn a caller red
