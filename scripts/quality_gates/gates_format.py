@@ -32,16 +32,18 @@ def files_to_reformat(root: Path) -> list[str]:
     return [line[len(_WOULD_REFORMAT):].strip() for line in lines if line.startswith(_WOULD_REFORMAT)]
 
 
+def _row(ok: bool, actual: str) -> RowList:
+    """Build the single gate row."""
+    return [{'gate': 'ruff format --check', 'actual': actual, 'required': '0 files', 'ok': ok}]
+
+
 def gate_ruff_format(root: Path) -> tuple[RowList, list[str]]:
     """Fail when ruff would reformat any file, or when the check did not run."""
-    gate = 'ruff format --check'
     code = format_exit_code(root)
-    if code is None or code not in {0, 1}:
-        row = {'gate': gate, 'actual': 'missing or invalid ruff format report', 'required': '0 files', 'ok': False}
-        return [row], ['ruff format report']
+    if code not in {0, 1}:
+        return _row(False, 'missing or invalid ruff format report'), ['ruff format report']
     files = files_to_reformat(root)
     if code == 0 and not files:
-        return [{'gate': gate, 'actual': '0 files', 'required': '0 files', 'ok': True}], []
-    names = ', '.join(files) if files else 'see ruff_format.txt'
-    row = {'gate': gate, 'actual': f'{len(files)} files would be reformatted: {names}', 'required': '0 files', 'ok': False}
-    return [row], ['ruff format']
+        return _row(True, '0 files'), []
+    names = ', '.join(files) or 'see ruff_format.txt'
+    return _row(False, f'{len(files)} files would be reformatted: {names}'), ['ruff format']
