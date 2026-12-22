@@ -10,6 +10,7 @@ WORKFLOWS = (
     "python-quality.yml",
     "python-mutation.yml",
     "python-package.yml",
+    "python-release.yml",
     "python-scripts.yml",
 )
 START = "# >>> devops_ref guard"

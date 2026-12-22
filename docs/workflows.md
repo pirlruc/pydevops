@@ -219,7 +219,7 @@ Scheduled mutation testing for a caller (PY-TEST-005). Call it from a `schedule`
 - The output `mutation_score` is the score in percent, and the stats file is uploaded as
   `mutmut-results`.
 - Inputs: `devops_repository` and `devops_ref` (CI-034, as for `python-quality.yml`),
-  `working_directory`, `python_version`, `profile`, `min_score`, `timeout_minutes` (default 90),
+  `working_directory`, `python_version`, `profile`, `min_score`, `timeout_minutes` (default 60, CI-003),
   `concurrency_suffix`. The job needs `contents: read`.
 
 ## `python-package.yml`
@@ -426,7 +426,13 @@ annotated tag attaches the files to the GitHub Release. The release notes gain
 a `pip install` line for the wheel with `#sha256=`. A second job installs that
 wheel in a digest-pinned `python:3.13-slim` image. A public repository installs
 from the release URL. A private repository installs the downloaded asset after
-the sidecar matches. PyPI Trusted Publishing stays in the caller. A reusable
+the sidecar matches. Inputs: `devops_repository` and `devops_ref` (CI-034, as for
+`python-package.yml`), `working_directory`, `python_version`, and `build_constraints`
+(required, a hash-locked build backend file relative to `working_directory`; the build runs
+with `--require-hashes`, CI-039). The optional secret `checkout_token` reads a private DevOps
+checkout. The uv version comes from `uv-version.txt` and the SBOM tool from
+`.github/dependencies/cyclonedx/requirements.txt`, both hash-checked. Artifacts are kept 1 day
+(CI-041). PyPI Trusted Publishing stays in the caller. A reusable
 workflow cannot be the publisher. The caller grants `contents: write`,
 `id-token: write`, and `attestations: write` on the release job. The install
 job needs `contents: read`.

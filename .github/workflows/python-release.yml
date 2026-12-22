@@ -20,6 +20,31 @@ on:
         required: false
         type: string
         default: .
+      devops_repository:
+        description: >-
+          DevOps owner/name. Required for callers other than pirlruc/pydevops.
+          Must match the uses pin (CI-034).
+        required: false
+        type: string
+        default: ""
+      devops_ref:
+        description: >-
+          DevOps git ref. Required for callers other than pirlruc/pydevops.
+          Must match the uses pin (CI-034). Use a commit SHA or a release tag.
+        required: false
+        type: string
+        default: ""
+      build_constraints:
+        description: >-
+          Hash-locked requirements file for the build backend, relative to
+          working_directory. The build runs with --require-hashes (CI-039). A
+          missing file fails.
+        required: true
+        type: string
+    secrets:
+      checkout_token:
+        description: Token for a private DevOps checkout. github.token otherwise.
+        required: false
   workflow_dispatch:
     inputs:
       python_version:
@@ -28,6 +53,15 @@ on:
       working_directory:
         type: string
         default: .
+      build_constraints:
+        type: string
+        required: true
+      devops_repository:
+        type: string
+        default: ""
+      devops_ref:
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -51,10 +85,60 @@ jobs:
       run:
         working-directory: ${{ inputs.working_directory }}
     steps:
+      - name: Harden runner with audited egress
+        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        with:
+          egress-policy: audit
+      - name: Resolve the DevOps checkout
+        id: coords
+        env:
+          INPUT_DEVOPS_REPO: ${{ inputs.devops_repository }}
+          INPUT_DEVOPS_REF: ${{ inputs.devops_ref }}
+        run: |
+          set -euo pipefail
+          repo="${INPUT_DEVOPS_REPO:-}"
+          ref="${INPUT_DEVOPS_REF:-}"
+          # github.workflow_ref is the caller workflow, not this file (CI-034).
+          if [ -z "${repo}" ] || [ -z "${ref}" ]; then
+            if [ "${GITHUB_REPOSITORY}" = "pirlruc/pydevops" ]; then
+              repo="${repo:-${GITHUB_REPOSITORY}}"
+              ref="${ref:-${GITHUB_SHA}}"
+            else
+              echo "::error::CI-034: pass devops_repository and devops_ref matching the uses pin"
+              exit 1
+            fi
+          fi
+          # >>> devops_ref guard (CI-034): these jobs hold secrets, so only a
+          # full commit SHA or a release tag is accepted, never a branch name.
+          ok=no
+          case "${ref}" in
+            *[!0-9a-f]*) ;;
+            *) if [ "${#ref}" -eq 40 ]; then ok=yes; fi ;;
+          esac
+          case "${ref}" in
+            [0-9]*.[0-9]*.[0-9]*)
+              case "${ref}" in *[!0-9.]*) ;; *) ok=yes ;; esac ;;
+          esac
+          if [ "${ok}" != yes ]; then
+            echo "::error::CI-034: devops_ref must be a full commit SHA or a release tag such as 3.15.0, not '${ref}'"
+            exit 1
+          fi
+          # <<< devops_ref guard
+          echo "repository=${repo}" >> "${GITHUB_OUTPUT}"
+          echo "ref=${ref}" >> "${GITHUB_OUTPUT}"
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out DevOps
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.coords.outputs.repository }}
+          ref: ${{ steps.coords.outputs.ref }}
+          token: ${{ secrets.checkout_token || github.token }}
+          path: .devops
           persist-credentials: false
 
       - name: Require an annotated tag
@@ -70,16 +154,43 @@ jobs:
         with:
           python-version: ${{ inputs.python_version }}
 
+      - name: Read the pinned uv version
+        id: uv_version
+        working-directory: ${{ github.workspace }}
+        run: bash .devops/.github/dependencies/emit-uv-version.sh
+
       - name: Set up uv
         uses: astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57 # v8.0.0
         with:
           enable-cache: false
+          version: ${{ steps.uv_version.outputs.version }}
 
       - name: Build distributions
-        run: uv build
+        env:
+          BUILD_CONSTRAINTS: ${{ inputs.build_constraints }}
+          PYTHON_VERSION: ${{ inputs.python_version }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "${BUILD_CONSTRAINTS}" ]; then
+            echo "::error::build_constraints file not found: ${BUILD_CONSTRAINTS} (relative to working_directory)"
+            exit 1
+          fi
+          uv build --python "${PYTHON_VERSION}" \
+            --build-constraint "${BUILD_CONSTRAINTS}" --require-hashes
 
+      # The SBOM tool installs from a hash-locked file (CI-039). It reads the
+      # project environment that uv sync creates.
       - name: CycloneDX SBOM
-        run: uv run --with cyclonedx-bom cyclonedx-py environment --output-file dist/sbom.cdx.json
+        env:
+          PYTHON_VERSION: ${{ inputs.python_version }}
+          SBOM_REQUIREMENTS: ${{ github.workspace }}/.devops/.github/dependencies/cyclonedx/requirements.txt
+        run: |
+          set -euo pipefail
+          tool="${RUNNER_TEMP}/sbom-tool"
+          uv venv --python "${PYTHON_VERSION}" "${tool}"
+          uv pip install --python "${tool}/bin/python" --require-hashes -r "${SBOM_REQUIREMENTS}"
+          uv sync --python "${PYTHON_VERSION}"
+          "${tool}/bin/cyclonedx-py" environment --output-file dist/sbom.cdx.json .venv/bin/python
 
       - name: Write distribution checksums
         run: |
