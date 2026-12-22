@@ -1125,7 +1125,7 @@ milestones:
               - CI-025
 
       - id: PDO-IMG-002
-        status: open
+        status: done
         title: Rebuild ci-python so the published rescan is clean
         decision: >-
           In the context of the Thursday scan of the published ci-python
@@ -1158,7 +1158,7 @@ milestones:
           - DOCKER-BUILD-003
         tasks:
           - id: PDO-IMG-002-T1
-            status: open
+            status: done
             title: Publish the rebuilt ci-python images and retarget the rescan
             instructions:
               files:
@@ -1251,7 +1251,7 @@ milestones:
               - REL-PUB-006
 
       - id: PDO-IMG-003
-        status: open
+        status: done
         title: Ship uv on the published ci-python image
         decision: >-
           In the context of a local container parity script, facing an
@@ -1275,7 +1275,7 @@ milestones:
           - DOCKER-BUILD-003
         tasks:
           - id: PDO-IMG-003-T1
-            status: open
+            status: done
             title: Install uv in both ci-python variants
             instructions:
               files:
@@ -1684,7 +1684,7 @@ milestones:
             guardrail_refs:
               - CI-034
           - id: PDO-WAVE6-001-T2
-            status: open
+            status: done
             title: Re-pin containerdevops callers and literal scripts_ref to 6.24.1
             instructions:
               files:

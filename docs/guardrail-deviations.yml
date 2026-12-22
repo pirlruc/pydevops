@@ -16,7 +16,24 @@
 # only when github.event_name is release. Docker Hub tokens stay in
 # repository secrets and are not deleted.
 
-deviations: []
+deviations:
+  - id: SC-TRIAGE-001
+    why: >-
+      pip and virtualenv ship CycloneDX SBOMs that list setuptools 70.3.0, the
+      release pip vendors pkg_resources/__init__.py from. Trivy reports three
+      advisories against it whose code (package_index, sdist FileList, Windows
+      legacy wheel install) is not in the image. The ignore is scoped to the
+      purl, since Trivy reads no file path for an SBOM component, and the
+      containerdevops scan takes no VEX file for a non-vendor package. uv
+      0.14.0, the newest release, statically links the Rust rsa crate 0.9.10
+      (CVE-2023-49092, a decryption timing side channel that uv does not reach
+      here); that entry is path-scoped to usr/local/bin/uv until a uv release
+      ships rsa 0.10.0.
+    epic: PDO-IMG-002
+    owner: pirlruc
+    approved_by: Engineering Lead
+    review: 2027-01-05
+    details: docker/ci-python/.trivyignore.yaml
 
 # Parameterized guardrail — the org default is a number and the repo uses a different one.
 # Lowering a gate requires `epic` and `approved_by`.

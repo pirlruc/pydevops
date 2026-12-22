@@ -34,7 +34,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       cloc=2.04-1 \
       jq=1.8.2-1+deb13u0+dhi1 \
-      git=1:2.47.3-0+deb13u1+dhi2 \
+      git=1:2.47.3-0+deb13u1+dhi4 \
       ca-certificates=20250419+deb13u1+dhi0 \
  && rm -rf /var/lib/apt/lists/* \
  && if ! id -u 1000 >/dev/null 2>&1; then \
@@ -54,6 +54,8 @@ COPY --from=dhi.io/grype:0-debian13@sha256:ff054f8bcdeef62bdffd0d618d5758fda8eba
   /usr/bin/grype /usr/local/bin/grype
 COPY --from=dhi.io/node:24-debian13-dev@sha256:b9990c7e1497a64a023bd19e879fe7b7756b6677e96519187d391c528223d6e6 \
   /usr/bin/node /usr/local/bin/node
+COPY --from=dhi.io/uv:0-debian13@sha256:e1409c5a487d0b44b55776aa1f69984ab7751f6b414d589a6f2ff59bb943c82f \
+  /uv /usr/local/bin/uv
 COPY --from=jscpd --chown=1000:1000 /opt/jscpd /opt/jscpd
 COPY --from=quality --chown=1000:1000 /opt/quality /opt/quality
 

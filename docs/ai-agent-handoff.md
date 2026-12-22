@@ -11,7 +11,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 | `docs/guardrails` | tag **1.23.0** → `dbf920f7bdf22f763221895a05be995aa1bb6bc5` |
 | `.github/scaffold` | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
 | commondevops caller pin | v6.29.0 `a67a2a71f9af7da3cea06e3ed1aed2aa25925a44`, one pin in every workflow (CI-034) |
-| containerdevops caller pin | **6.8.0** `ae9dbee9e4537bd3a0b533de3bad011cb44b201e` in `ci-python-image.yml` and `hub-description.yml` until the pipeline move (PDO-WAVE6-001-T2) |
+| containerdevops caller pin | **6.24.1** `451d04db5207cde496fc0f8737f934a21fc9e5d5` in `ci-python-image.yml` (container-image-pipeline) and `hub-description.yml` |
 | ci-python in `python-quality.yml` | `3.10.1` `sha256:8bdd74a1…`. The newest published images are 3.11.4 (release notes list the digests). The rescans read the newest release, not this pin |
 | Package version | **3.0.1** (`pyproject.toml`, not the release version) |
 
@@ -90,7 +90,7 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 
 - Mutmut 3 keeps a survived verdict until that mutant's result is cleared. Adding tests does not re-run mutants whose exit code is already stored. Clear survived (and no-test) entries in `mutants/scripts/**/*.meta` before `mutmut run` when the goal is to kill existing survivors. Killed results can stay cached.
 - Self-CI pins commondevops **v6.29.0**. The scaffold job needs `issues: read`. Scorecard and supply-chain jobs need `actions: read` for the nested SARIF upload. Omitting either is a workflow `startup_failure` with no jobs.
-- `scripts/check-ci-local.sh` skips `threshold-drift` in the local runner (no token for the private guardrails) and runs `check-threshold-drift.sh` directly. The smoke call needs the private ci-python image; run the fixture by hand with a clean copy of this repository mounted at `/app/.devops` (the host `.venv` does not work in the container), and mount the host `uv`: ci-python 3.10.1 has none (PDO-IMG-003).
+- `scripts/check-ci-local.sh` skips `threshold-drift` in the local runner (no token for the private guardrails) and runs `check-threshold-drift.sh` directly. The smoke call needs the private ci-python image; run the fixture by hand with a clean copy of this repository mounted at `/app/.devops` (the host `.venv` does not work in the container), and mount the host `uv` while the quality jobs pin ci-python 3.10.1, which has none. From 3.13.0 both images ship uv.
 - Docker on this host cannot mount `/tmp`, and its DNS sometimes times out (grype database, PyPI). Use `~/.cache/pydevops-local`, and rerun once before reading a failure as real.
 - A src-layout caller sets `[tool.pylint.main] source-roots = ["src"]`. The workflow's pylint cannot import the package otherwise and scores it about 5/10. `fixtures/quality` shows the setting, and `[tool.bandit] exclude_dirs` for test asserts.
 - The scaffold sync vendors `check_suppressions.py` and six `suppression_*.py` modules into `scripts/`. They are omitted from coverage and mutation like the other vendored copies, and are tested in commondevops.
