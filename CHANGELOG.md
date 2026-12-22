@@ -5,6 +5,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-22
+
+### Fixed
+
+- `python-release.yml` resolves the DevOps checkout in the workspace root. In 4.0.0 that step ran before the checkout in the caller's `working_directory`, so every caller with a `working_directory` other than `.` failed to start it. A test fails any run step before the checkout that inherits the caller's folder (CI-035).
+
 ## [4.0.0] - 2026-12-22
 
 ### Breaking: a caller changes its call

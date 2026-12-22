@@ -131,6 +131,8 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
   added, the jscpd job cloned the private submodules and still got HTTP 400
   `invalid or unauthorized changes` opening the 5.2.0 → 5.3.2 pull request.
   That pin is now 5.3.2 in-tree. 5.3.3 stays inside the 7-day cooldown.
+- Run the commondevops caller harness on the release branch before the tag. The local runner leaves out jobs with harden-runner and the harness `github_only` cases, so 4.0.0 shipped a `python-release.yml` step that ran in the caller's `working_directory` before the checkout (fixed in 4.0.1, `tests/test_steps_before_checkout.py`).
+- The Dependabot npm job for `.github/dependencies/jscpd` still fails with HTTP 400 `invalid or unauthorized changes` (5.3.2 to 5.4.3). See PDO-JSCPDBUMP-001.
 - Do not re-add Dependabot `docker` for `.github/dependencies/gitleaks` — the
   real pin is `version.txt` + checksum; docker 400'd.
 - `dorny/paths-filter` on `devops-ci.yml` needs `fetch-depth: 0` (shallow checkout
@@ -252,3 +254,5 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
 *Last updated: 2026-12-22 — PDO-SELFGATE-001: self-CI gates per-module coverage, radon on all authored modules, mypy strict and ruff format.*
 
 *Last updated: 2026-12-22 — 4.0.0: `python-release.yml` needs `build_constraints`, `devops_repository`, `devops_ref`; quality reads `ruff format`, `extend-select`, `typecheck_strict` true; self-CI per-module CC/MI and coverage, strict mypy; ci-python stays at 3.18.0 (no image change); next: caller adoption via the PYDEVOPS-001 Epics, scheduled mutation run after the module splits.*
+
+*Last updated: 2026-12-22 — 4.0.1: `python-release.yml` resolves the DevOps checkout in the workspace root; next: PDO-JSCPDBUMP-001, caller adoption of 4.0.x, scheduled mutation run after the module splits.*
