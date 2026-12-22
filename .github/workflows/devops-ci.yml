@@ -16,12 +16,19 @@ concurrency:
 permissions: {}
 jobs:
   # Token-free, so a Dependabot pull request gets this required check (CI-024).
+  # The rulesets require the check name `pins`, which a reusable call would
+  # report as `pins / pins`. ops-repo-ci runs the action pin check.
   pins:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-pins-verify.yml@a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
-    with:
-      scripts_ref: a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: SC-DEP-004 submodule pin assert
+        run: sh scripts/check-submodule-pins.sh
 
   ops:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
