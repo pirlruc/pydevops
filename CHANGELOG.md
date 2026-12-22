@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.13.0] - 2026-12-22
+
 ### Changed: stricter, can turn a caller red
 
 - A caller with a `src/` directory has its coverage measured on `src`. With `--cov=.`, a module no test imported never reached the report, so it did not lower the figure. It now counts as missed, and tests are no longer counted (PY-TEST-002, PDO-COVSRC-001).
