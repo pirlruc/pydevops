@@ -2,7 +2,8 @@
 #
 # Every reusable workflow is here. "pass" and "fail" are the inputs of one call
 # each. "copy" takes the fixtures of this repository to the caller. The calls
-# pull the private ci-python and ci-lint images, so only GitHub runs them.
+# pull the private ci-python and ci-lint images, so only GitHub runs them, and
+# the second repository needs read access to both packages.
 copy:
   quality: fixtures/quality
   low/quality: fixtures/quality
@@ -46,7 +47,8 @@ cases:
     # A directory that does not exist fails closed (CI-035).
     fail: {working_directory: missing, blocking: true}
   python-release:
-    github_only: [fail]
-    # The harness branch has no annotated tag, so the call stops before it builds.
-    fail: {working_directory: quality}
-    why: A passing call creates a GitHub Release in the second repository. The release of a caller is the passing case.
+    github_only: [pass, fail]
+    # On a branch the call builds, writes the SBOM and attests. The tag check and
+    # the GitHub Release run only on a tag, so the pass case publishes nothing.
+    pass: {working_directory: quality}
+    fail: {working_directory: missing}
