@@ -7,11 +7,16 @@ A missing file or an unusable exit code fails closed at every strictness level.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 RowList = list[dict[str, object]]
 
-_WOULD_REFORMAT = 'Would reformat: '
+# Ruff prints either ``Would reformat: <path>`` or, from 0.16 with diff output,
+# an ``unformatted: File would be reformatted`` diagnostic whose location line is
+# `` --> <path>:<line>:<col>``. Both name one file per finding.
+_WOULD_REFORMAT = re.compile(r'^Would reformat: (?P<path>.+)$')
+_DIAGNOSTIC_LOCATION = re.compile(r'^\s*--> (?P<path>.+?):\d+:\d+$')
 
 
 def format_exit_code(root: Path) -> int | None:
@@ -28,8 +33,12 @@ def files_to_reformat(root: Path) -> list[str]:
     report = root / 'ruff_format.txt'
     if not report.is_file():
         return []
-    lines = report.read_text(encoding='utf-8').splitlines()
-    return [line[len(_WOULD_REFORMAT):].strip() for line in lines if line.startswith(_WOULD_REFORMAT)]
+    found: list[str] = []
+    for line in report.read_text(encoding='utf-8').splitlines():
+        match = _WOULD_REFORMAT.match(line) or _DIAGNOSTIC_LOCATION.match(line)
+        if match and match.group('path').strip() not in found:
+            found.append(match.group('path').strip())
+    return found
 
 
 def _row(ok: bool, actual: str) -> RowList:

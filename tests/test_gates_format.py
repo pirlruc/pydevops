@@ -111,3 +111,21 @@ def test_config_without_a_project_file_still_selects(tmp_path: Path) -> None:
     assert '["E", "F", "D"]' in text
     assert 'convention = "numpy"' in text
 
+
+
+def test_reads_the_diagnostic_form_of_ruff_0_16(tmp_path: Path) -> None:
+    """Ruff 0.16 prints a diagnostic with a ``-->`` location; each file is named once."""
+    report = (
+        'unformatted: File would be reformatted\n'
+        ' --> src/pkg/__init__.py:5:12\n'
+        '  |\n'
+        'unformatted: File would be reformatted\n'
+        '  --> tests/test_stats.py:15:42\n'
+        'unformatted: File would be reformatted\n'
+        '  --> tests/test_stats.py:20:1\n'
+        '\n2 files would be reformatted\n'
+    )
+    _report(tmp_path, report, '1')
+    rows, failed = gate_ruff_format(tmp_path)
+    assert failed == ['ruff format']
+    assert rows[0]['actual'] == '2 files would be reformatted: src/pkg/__init__.py, tests/test_stats.py'
