@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 
 _SCORE_COL_INDEX = 1
 
@@ -66,7 +67,7 @@ def _text_fence_open(repo_caption: str | None) -> list[str]:
 
 
 def checks_table_block(
-    checks: list[dict],
+    checks: list[dict[str, Any]],
     reason_max: int,
     name_max: int = 44,
     snippet_max: int = 40,

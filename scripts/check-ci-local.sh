@@ -30,42 +30,28 @@ for lock in .github/dependencies/dast-python/requirements.txt .github/dependenci
 done
 rm -rf "${venv}"
 
-echo "==> scripts package (pytest, pylint, interrogate)"
+echo "==> scripts package (pytest, coverage per module, ruff format, mypy, pylint, interrogate)"
 uv sync --quiet --locked
-uv run pytest -q
+cov="$(mktemp -d)"
+uv run pytest -q --cov-report=json:"${cov}/coverage.json"
+# Each authored module meets the statement and branch floors, not only the total.
+{
+    bash scripts/authored_modules.sh scripts scripts/vendored_modules.txt
+    bash scripts/authored_modules.sh src scripts/vendored_modules.txt
+} >"${cov}/authored.txt"
+uv run python -m scripts.coverage_modules "${cov}/coverage.json" \
+    --profile scripts/python.profile.thresholds.yml --authored "${cov}/authored.txt"
+rm -rf "${cov}"
+uv run ruff format --check scripts src tests --exclude "$(paste -sd, scripts/vendored_modules.txt)"
+uv run mypy
 uv run pylint scripts
 FAIL_UNDER="$(PYTHONPATH=. uv run python -c 'from pathlib import Path; from scripts.org_thresholds import load_python_floors; print(int(load_python_floors(Path("."))["doc_coverage"]))')"
 uv run interrogate scripts --fail-under "${FAIL_UNDER}" --quiet
-# Same caps as the ci-scripts Radon steps: CC at the self-CI cap, MI above the floor.
-PYTHONPATH=. uv run python - <<'PY'
-import json
-import subprocess
-import sys
-from pathlib import Path
-
-from scripts.org_thresholds import load_python_floors, self_ci_max_cyclomatic
-
-floors = load_python_floors(Path('.'))
-cc_limit = self_ci_max_cyclomatic(floors)
-mi_floor = floors['min_maintainability_index']
-root = 'scripts/quality_gates'
-
-
-def radon(kind: str) -> dict:
-    return json.loads(subprocess.check_output(['uv', 'run', 'radon', kind, '-j', root], text=True))
-
-
-bad = [f'{path}:{block["name"]} CC {block["complexity"]}'
-       for path, blocks in radon('cc').items() if isinstance(blocks, list)
-       for block in blocks if isinstance(block, dict) and block.get('complexity', 0) > cc_limit]
-bad += [f'{path} MI {row["mi"]:.2f}' for path, row in radon('mi').items() if row['mi'] <= mi_floor]
-for line in bad:
-    print(f'FAIL: {line} (CC <= {cc_limit}, MI > {mi_floor})', file=sys.stderr)
-sys.exit(1 if bad else 0)
-PY
+# Same check as the ci-scripts Radon steps: every authored module, CC and MI floors.
+uv run python -m scripts.radon_authored all
 uv run python scripts/export_quality_tools_requirements.py
 git diff --exit-code -- .github/dependencies/quality-tools/requirements.txt
-uv run python scripts/github_actions_pins.py --check
+uv run python -m scripts.github_actions_pins --check
 
 echo "==> fixture tests"
 (cd fixtures/quality && uv run --quiet --locked pytest -q)

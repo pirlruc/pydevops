@@ -86,12 +86,14 @@ def _coverage_and_lint(
         _extend(rows, failures, gate_coverage_line(line_cov, thresholds, strictness))
         _extend(rows, failures, gate_coverage_branch(branch_cov, thresholds, strictness))
     else:
-        rows.append({
-            'gate': 'Package mode',
-            'actual': 'scripts',
-            'required': 'skip install, mypy, and coverage floors',
-            'ok': True,
-        })
+        rows.append(
+            {
+                'gate': 'Package mode',
+                'actual': 'scripts',
+                'required': 'skip install, mypy, and coverage floors',
+                'ok': True,
+            }
+        )
     _extend(rows, failures, gate_pylint(pylint_score(root), thresholds, strictness))
     if not scripts_only:
         _extend(rows, failures, gate_pytest_exit(pytest_exit_code(root), strictness))
@@ -103,7 +105,7 @@ def _complexity(
     strictness: str,
     rows: list[dict[str, Any]],
     failures: list[str],
-) -> tuple[int, int]:
+) -> tuple[float, float]:
     """Complexity and duplication rows. Returns cloc sloc and comment counts."""
     _extend(rows, failures, gate_cyclomatic(radon_cc_max(root), thresholds, strictness))
     _extend(rows, failures, gate_cyclomatic_avg(radon_cc_avg(root), thresholds, strictness))
@@ -124,8 +126,8 @@ def _docs_and_security(
     thresholds: Thresholds,
     strictness: str,
     scripts_only: bool,
-    sloc: int,
-    comment_lines: int,
+    sloc: float,
+    comment_lines: float,
     rows: list[dict[str, Any]],
     failures: list[str],
 ) -> None:

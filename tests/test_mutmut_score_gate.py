@@ -91,7 +91,9 @@ def _profile(tmp_path: Path, body: str) -> Path:
 def test_gate_reads_floor_from_profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Without MUTMUT_MIN_SCORE the caller profile sets the floor (PDO-MUT-001)."""
     monkeypatch.setenv('MUTMUT_CICD_STATS', str(_stats(tmp_path, 85, 15)))
-    monkeypatch.setenv('MUTMUT_PROFILE', str(_profile(tmp_path, 'mutation_score_min: 90  # PY-TEST-005\n')))
+    monkeypatch.setenv(
+        'MUTMUT_PROFILE', str(_profile(tmp_path, 'mutation_score_min: 90  # PY-TEST-005\n'))
+    )
     monkeypatch.delenv('MUTMUT_MIN_SCORE', raising=False)
     assert msg.main() == 1
 
@@ -124,7 +126,9 @@ def test_gate_profile_without_key_fails_closed(
 ) -> None:
     """A profile without mutation_score_min fails closed."""
     monkeypatch.setenv('MUTMUT_CICD_STATS', str(_stats(tmp_path, 99, 1)))
-    monkeypatch.setenv('MUTMUT_PROFILE', str(_profile(tmp_path, 'statement_coverage: 95\nmutation_score_min:\n')))
+    monkeypatch.setenv(
+        'MUTMUT_PROFILE', str(_profile(tmp_path, 'statement_coverage: 95\nmutation_score_min:\n'))
+    )
     monkeypatch.delenv('MUTMUT_MIN_SCORE', raising=False)
     assert msg.main() == 1
     assert 'mutation_score_min' in capsys.readouterr().err

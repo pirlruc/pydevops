@@ -31,7 +31,11 @@ def test_clean_report_passes(tmp_path: Path) -> None:
 
 def test_reformat_names_the_files(tmp_path: Path) -> None:
     """Exit 1 fails and the message names each file."""
-    _report(tmp_path, 'Would reformat: a/b.py\nWould reformat: c.py\n2 files would be reformatted\n', '1')
+    _report(
+        tmp_path,
+        'Would reformat: a/b.py\nWould reformat: c.py\n2 files would be reformatted\n',
+        '1',
+    )
     rows, failures = gate_ruff_format(tmp_path)
     assert failures == ['ruff format']
     assert 'a/b.py' in str(rows[0]['actual'])
@@ -62,8 +66,17 @@ def test_engine_fails_on_reformat_at_every_level(tmp_path: Path, level: str) -> 
 
 def _step_env(tmp_path: Path, bindir: Path, out: Path, **extra: str) -> dict[str, str]:
     env = os.environ.copy()
-    env.update({'PATH': f'{bindir}:/usr/bin:/bin', 'HOME': str(tmp_path), 'WS': str(tmp_path),
-                'WD': 'app', 'OUT': str(out), 'TMP': str(tmp_path), 'GENERATED': ''})
+    env.update(
+        {
+            'PATH': f'{bindir}:/usr/bin:/bin',
+            'HOME': str(tmp_path),
+            'WS': str(tmp_path),
+            'WD': 'app',
+            'OUT': str(out),
+            'TMP': str(tmp_path),
+            'GENERATED': '',
+        }
+    )
     env.update(extra)
     return env
 
@@ -73,9 +86,18 @@ def test_action_records_the_format_exit_code(tmp_path: Path) -> None:
     app, bindir = _dirs(tmp_path)
     out = app / 'out'
     out.mkdir()
-    _stub(bindir, 'ruff', '#!/bin/sh\nif [ "$1" = format ]; then echo "Would reformat: q.py"; exit 1; fi\necho "[]"\n')
-    result = subprocess.run(['/bin/bash', '-c', _ruff_step_script()], check=False, capture_output=True,
-                            text=True, env=_step_env(tmp_path, bindir, out))
+    _stub(
+        bindir,
+        'ruff',
+        '#!/bin/sh\nif [ "$1" = format ]; then echo "Would reformat: q.py"; exit 1; fi\necho "[]"\n',
+    )
+    result = subprocess.run(
+        ['/bin/bash', '-c', _ruff_step_script()],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=_step_env(tmp_path, bindir, out),
+    )
     assert result.returncode == 0, result.stderr
     assert (out / 'ruff_format.exit').read_text(encoding='utf-8').strip() == '1'
     assert gate_ruff_format(out)[1] == ['ruff format']
@@ -94,7 +116,9 @@ def test_config_extends_the_callers_selection(tmp_path: Path) -> None:
     app, bindir = _dirs(tmp_path)
     (app / 'pyproject.toml').write_text('[tool.ruff.lint]\nselect = ["I"]\n', encoding='utf-8')
     env = _step_env(tmp_path, bindir, app / 'out', INPUT_DOCSTRING_FORMAT='google')
-    result = subprocess.run(['/bin/bash', '-c', _config_script()], check=False, capture_output=True, text=True, env=env)
+    result = subprocess.run(
+        ['/bin/bash', '-c', _config_script()], check=False, capture_output=True, text=True, env=env
+    )
     assert result.returncode == 0, result.stderr
     text = (tmp_path / 'ruff-qaas.toml').read_text(encoding='utf-8')
     assert 'extend-select = ["E", "F", "D"]' in text
@@ -106,11 +130,12 @@ def test_config_without_a_project_file_still_selects(tmp_path: Path) -> None:
     """With no project file the config still lints E, F, D."""
     app, bindir = _dirs(tmp_path)
     env = _step_env(tmp_path, bindir, app / 'out', INPUT_DOCSTRING_FORMAT='numpy')
-    subprocess.run(['/bin/bash', '-c', _config_script()], check=True, capture_output=True, text=True, env=env)
+    subprocess.run(
+        ['/bin/bash', '-c', _config_script()], check=True, capture_output=True, text=True, env=env
+    )
     text = (tmp_path / 'ruff-qaas.toml').read_text(encoding='utf-8')
     assert '["E", "F", "D"]' in text
     assert 'convention = "numpy"' in text
-
 
 
 def test_reads_the_diagnostic_form_of_ruff_0_16(tmp_path: Path) -> None:
@@ -128,4 +153,7 @@ def test_reads_the_diagnostic_form_of_ruff_0_16(tmp_path: Path) -> None:
     _report(tmp_path, report, '1')
     rows, failed = gate_ruff_format(tmp_path)
     assert failed == ['ruff format']
-    assert rows[0]['actual'] == '2 files would be reformatted: src/pkg/__init__.py, tests/test_stats.py'
+    assert (
+        rows[0]['actual']
+        == '2 files would be reformatted: src/pkg/__init__.py, tests/test_stats.py'
+    )

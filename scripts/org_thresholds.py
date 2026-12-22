@@ -73,7 +73,7 @@ def _require_keys(parsed: dict[str, float], keys: tuple[str, ...], path: Path) -
     """Return ``parsed`` subset for ``keys``, or raise on missing/empty."""
     missing = [k for k in keys if k not in parsed]
     if missing:
-        raise ThresholdError(f"missing threshold key(s) {missing} in {path}")
+        raise ThresholdError(f'missing threshold key(s) {missing} in {path}')
     return {k: parsed[k] for k in keys}
 
 

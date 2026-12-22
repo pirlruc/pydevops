@@ -256,12 +256,16 @@ def report_problems(
         f'PY-TEST-002: {name} is authored but the coverage report does not measure it'
         for name in sorted({module_key(path) for path in authored if path.strip()} - measured)
     )
-    for name, data in sorted(files.items()):
-        if 'num_branches' not in data['summary']:
-            found.append(
-                f'{name}: the coverage report has no branch data; run it with branch = true'
-            )
-    return found
+    return found + _branchless(files)
+
+
+def _branchless(files: dict[str, Any]) -> list[str]:
+    """Report one message per module whose coverage data lacks branch counts."""
+    return [
+        f'{name}: the coverage report has no branch data; run it with branch = true'
+        for name, data in sorted(files.items())
+        if 'num_branches' not in data['summary']
+    ]
 
 
 def report_failures(
@@ -342,7 +346,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         authored = args.authored.read_text(encoding='utf-8').splitlines() if args.authored else []
         floors = require_python_floors(args.profile)
         metrics = (read_object(args.cc), read_object(args.mi))
-        found = report_failures(read_object(args.report), metrics, floors, dict(args.recorded_mi), authored)
+        found = report_failures(
+            read_object(args.report), metrics, floors, dict(args.recorded_mi), authored
+        )
     except (OSError, ValueError, KeyError, ThresholdError) as exc:
         found = [f'cannot check the floors: {exc!r}']
     for item in found:

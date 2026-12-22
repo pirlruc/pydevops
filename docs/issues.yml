@@ -1771,7 +1771,7 @@ milestones:
               - check_workflow_jobs and the pin checks pass
               - sh scripts/check-ci-local.sh
       - id: PDO-SELFGATE-001
-        status: open
+        status: done
         title: Hold this repository's own code to the Python floors it enforces
         decision: >-
           In the context of the self-CI of pydevops, facing a type checker and a
@@ -1803,7 +1803,7 @@ milestones:
           - PY-CPLX-002
         tasks:
           - id: PDO-SELFGATE-001-T1
-            status: open
+            status: done
             title: Run strict mypy and ruff format on this repository
             instructions:
               files:
@@ -1813,7 +1813,7 @@ milestones:
             verification:
               - uv run mypy and ruff format --check pass in the local CI
           - id: PDO-SELFGATE-001-T2
-            status: open
+            status: done
             title: Check coverage per module with branches
             instructions:
               files:
@@ -1822,7 +1822,7 @@ milestones:
             verification:
               - Every authored module meets the statement and branch floors
           - id: PDO-SELFGATE-001-T3
-            status: open
+            status: done
             title: Run radon on every authored module
             instructions:
               files:

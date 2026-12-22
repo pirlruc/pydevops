@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from scripts.quality_gates.jsonutil import read_json
 
@@ -19,7 +20,7 @@ def grype_match_bucket(sev: str) -> str:
     return 'other'
 
 
-def count_one_grype_match(m: dict, highs: int, mediums: int) -> tuple[int, int]:
+def count_one_grype_match(m: dict[str, Any], highs: int, mediums: int) -> tuple[int, int]:
     """Update counts from one Grype match object."""
     vuln = m.get('vulnerability')
     if not isinstance(vuln, dict):
@@ -36,7 +37,7 @@ def count_one_grype_match(m: dict, highs: int, mediums: int) -> tuple[int, int]:
     return highs, mediums
 
 
-def _grype_matches(data: object) -> list[dict] | None:
+def _grype_matches(data: object) -> list[dict[str, Any]] | None:
     """Return validated Grype matches as dict objects, or None on invalid shape."""
     if not isinstance(data, dict):
         return None

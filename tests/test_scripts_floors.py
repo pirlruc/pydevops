@@ -218,7 +218,9 @@ def test_report_fails_an_authored_module_it_does_not_measure() -> None:
     found = sf.report_failures(
         report, ({}, {}), FLOORS, {}, authored=['scripts/a.py', './scripts/b.py']
     )
-    assert found == ['PY-TEST-002: scripts/b.py is authored but the coverage report does not measure it']
+    assert found == [
+        'PY-TEST-002: scripts/b.py is authored but the coverage report does not measure it'
+    ]
 
 
 def test_report_accepts_authored_modules_that_are_all_measured() -> None:
@@ -236,4 +238,7 @@ def test_main_reads_the_authored_list(
     authored = tmp_path / 'authored'
     authored.write_text('a.py\nunused.py\n\n', encoding='utf-8')
     assert sf.main([*inputs, '--authored', str(authored)]) == 1
-    assert 'unused.py is authored but the coverage report does not measure it' in capsys.readouterr().out
+    assert (
+        'unused.py is authored but the coverage report does not measure it'
+        in capsys.readouterr().out
+    )

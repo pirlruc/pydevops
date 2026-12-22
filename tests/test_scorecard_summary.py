@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from scripts.scorecard_summary import _rule_name, render_markdown, sarif_to_payload
+from scripts.scorecard_sarif import _rule_name, sarif_to_payload
+from scripts.scorecard_summary_core import render_markdown
 
 
 def test_render_markdown_table_and_no_action_verdict() -> None:
@@ -84,7 +85,7 @@ def test_check_scores_json_booleans_do_not_skew_mean() -> None:
 
 def test_main_cli_ok(
     monkeypatch: pytest.MonkeyPatch,
-    tmp_path,
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     from scripts import scorecard_summary
@@ -96,7 +97,7 @@ def test_main_cli_ok(
     assert 'OpenSSF Scorecard' in capsys.readouterr().out
 
 
-def test_main_missing_file(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+def test_main_missing_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from scripts import scorecard_summary
 
     monkeypatch.setattr(sys, 'argv', ['scorecard_summary.py', str(tmp_path / 'nope.json')])
@@ -110,7 +111,7 @@ def test_main_bad_args(monkeypatch: pytest.MonkeyPatch) -> None:
     assert scorecard_summary.main() == 2
 
 
-def test_main_invalid_json(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+def test_main_invalid_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from scripts import scorecard_summary
 
     p = tmp_path / 'bad.json'
@@ -119,7 +120,7 @@ def test_main_invalid_json(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     assert scorecard_summary.main() == 1
 
 
-def test_main_not_object_json(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+def test_main_not_object_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from scripts import scorecard_summary
 
     p = tmp_path / 'arr.json'
@@ -355,7 +356,7 @@ def test_sarif_version_control_provenance_repo_overrides_cli() -> None:
 
 def test_main_sarif(
     monkeypatch: pytest.MonkeyPatch,
-    tmp_path,
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     from scripts import scorecard_summary
@@ -382,7 +383,7 @@ def test_main_sarif(
     assert 'github.com/a/b' in out
 
 
-def test_main_unrecognized_object(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+def test_main_unrecognized_object(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from scripts import scorecard_summary
 
     p = tmp_path / 'x.json'
@@ -424,7 +425,7 @@ def test_sarif_skips_non_dict_result_coerces_numeric_message_text() -> None:
 
 def test_json_repo_dict_without_name_filled_from_env(
     monkeypatch: pytest.MonkeyPatch,
-    tmp_path,
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     from scripts import scorecard_summary
@@ -439,7 +440,7 @@ def test_json_repo_dict_without_name_filled_from_env(
 
 def test_main_uses_github_repository_env(
     monkeypatch: pytest.MonkeyPatch,
-    tmp_path,
+    tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     from scripts import scorecard_summary
@@ -458,7 +459,7 @@ def test_sarif_invalid_run_not_dict() -> None:
         sarif_to_payload(sarif, None)
 
 
-def test_main_sarif_no_runs(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+def test_main_sarif_no_runs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     from scripts import scorecard_summary
 
     p = tmp_path / 'bad.sarif'

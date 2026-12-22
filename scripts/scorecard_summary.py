@@ -1,24 +1,20 @@
 #!/usr/bin/env python3
-"""Thin entrypoint/proxy for scorecard summary helpers."""
+"""Thin entrypoint for the scorecard summary: ``python3 scripts/scorecard_summary.py ...``."""
 
 from __future__ import annotations
 
+import importlib
 import sys
 from pathlib import Path
 
-# Support direct execution: `python3 scripts/scorecard_summary.py ...`.
+# Direct execution puts ``scripts/`` on the path, not the repository root.
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from scripts.scorecard_summary_core import (  # noqa: E402
-    _rule_name,
-    main,
-    render_markdown,
-    sarif_to_payload,
-)
+main = importlib.import_module('scripts.scorecard_cli').main
 
-__all__ = ['_rule_name', 'main', 'render_markdown', 'sarif_to_payload']
+__all__ = ['main']
 
 
 if __name__ == '__main__':

@@ -7,6 +7,7 @@ import sys
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,9 +15,11 @@ from scripts import (
     ci_scripts_job_summary as summary,
 )
 from scripts import (
+    ci_log_parse,
     consolidate_artifacts,
     export_quality_tools_requirements,
     github_actions_pins,
+    github_actions_pins_drift,
     license_gate,
     pr_comment_markdown,
 )
@@ -39,16 +42,11 @@ from scripts.quality_gates.readers_py_coverage import (
 )
 from scripts.quality_gates.readers_semgrep import semgrep_sarif_error_warning_counts
 from scripts.scorecard_sarif_utils import repo_uri_from_sarif_run, sarif_driver
-from scripts.scorecard_summary_core import (
-    _needs_action,
-    _non_negative_score_value,
-    _parse_input,
-    _rule_name,
-    _sarif_result_to_check,
-    main as scorecard_main,
-    render_markdown,
-    sarif_to_payload,
-)
+from scripts.scorecard_sarif import _rule_name, _sarif_result_to_check, sarif_to_payload
+from scripts.scorecard_scores import _needs_action, _non_negative_score_value
+from scripts.github_actions_pins_drift import PinEntry
+from scripts.scorecard_cli import _parse_input, main as scorecard_main
+from scripts.scorecard_summary_core import render_markdown
 from scripts.scorecard_table import checks_table_block, fmt_score, truncate
 
 
@@ -59,9 +57,9 @@ def _track_read(
     seen: list[tuple[str, tuple[object, ...], dict[str, object]]] = []
     original = Path.read_text
 
-    def _read(self: Path, *args: object, **kwargs: object) -> str:
+    def _read(self: Path, *args: Any, **kwargs: Any) -> str:
         seen.append((self.name, args, dict(kwargs)))
-        return original(self, *args, **kwargs)  # type: ignore[arg-type]
+        return original(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, 'read_text', _read)
     return seen
@@ -76,7 +74,7 @@ def _track_env(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, object]]:
 
     def _get(key: str, default: object = None) -> object:
         seen.append((key, default))
-        return original(key, default)  # type: ignore[arg-type]
+        return original(key, default)
 
     monkeypatch.setattr(os.environ, 'get', _get)
     return seen
@@ -255,7 +253,7 @@ def test_sarif_payload_and_parse_input_exact(
         ({'invocations': [{'workingDirectory': {'uri': ' wd '}}]}, 'wd'),
     ],
 )
-def test_repo_uri_keys(run: dict, expected: str) -> None:
+def test_repo_uri_keys(run: dict[str, Any], expected: str) -> None:
     """Each documented SARIF repository key is read, and surrounding space is stripped."""
     assert repo_uri_from_sarif_run(run) == expected
 
@@ -324,7 +322,7 @@ def test_ci_summary_phrases_and_full_empty(tmp_path: Path, monkeypatch: pytest.M
     assert summary._radon_mi_for_summary('Minimum MI is 41 (must be > 40.0)') == (
         'Minimum MI is 41 (≥40.0 required)'
     )
-    assert summary._passed_failed_from_summary_line('0 passed, 0 failed, 0 errors') is None
+    assert ci_log_parse._passed_failed_from_summary_line('0 passed, 0 failed, 0 errors') is None
     assert summary._row_two_col('**Tests**', 'a|b') == '| **Tests** | a\\|b |'
     assert summary._log_tail_fence('', 3) == '(empty)'
     assert summary._log_tail_fence('a\nb\nc', 2) == 'b\nc'
@@ -710,34 +708,34 @@ def test_github_pins_exact(
 ) -> None:
     """Pin drift messages, SHA shape, and apply comments are exact."""
     sha = 'a' * 40
-    assert github_actions_pins._is_sha_ref(sha) is True
-    assert github_actions_pins._is_sha_ref('a' * 39) is False
-    assert github_actions_pins._is_sha_ref('g' * 40) is False
-    assert github_actions_pins._tag_sha_pair({'tag': 'v1', 'sha': sha}) == ('v1', sha)
-    assert github_actions_pins._tag_sha_pair({'tag': 1, 'sha': sha}) is None
-    assert github_actions_pins._tag_sha_pair({'sha': sha}) is None
-    assert github_actions_pins._split_action_ref('./local@v1') is None
-    assert github_actions_pins._split_action_ref('no-at') is None
-    pins = {'org/act': {'tag': 'v1.2.3', 'sha': sha}}
+    assert github_actions_pins_drift._is_sha_ref(sha) is True
+    assert github_actions_pins_drift._is_sha_ref('a' * 39) is False
+    assert github_actions_pins_drift._is_sha_ref('g' * 40) is False
+    assert github_actions_pins_drift._tag_sha_pair({'tag': 'v1', 'sha': sha}) == ('v1', sha)
+    assert github_actions_pins_drift._tag_sha_pair({'tag': 1, 'sha': sha}) is None
+    assert github_actions_pins_drift._tag_sha_pair({'sha': sha}) is None
+    assert github_actions_pins_drift._split_action_ref('./local@v1') is None
+    assert github_actions_pins_drift._split_action_ref('no-at') is None
+    pins: dict[str, str | PinEntry] = {'org/act': {'tag': 'v1.2.3', 'sha': sha}}
     wf = tmp_path / 'ci.yml'
     wf.write_text(
         f'jobs:\n  t:\n    steps:\n      - uses: org/act@{sha} # v9.9.9\n', encoding='utf-8'
     )
-    errs = github_actions_pins._check_file(wf, pins)  # type: ignore[arg-type]
+    errs = github_actions_pins_drift._check_file(wf, pins)
     assert errs == [f"{wf}: org/act@{sha} should include 'v1.2.3' in trailing comment"]
     wf.write_text(f'      - uses: org/act@{sha}\n', encoding='utf-8')
-    errs = github_actions_pins._check_file(wf, pins)  # type: ignore[arg-type]
+    errs = github_actions_pins_drift._check_file(wf, pins)
     assert errs == [
         f"{wf}: org/act@{sha} should keep a trailing version comment like '# v1.2.3'",
     ]
     wf.write_text('      - uses: org/act@v1\n', encoding='utf-8')
-    errs = github_actions_pins._check_file(wf, pins)  # type: ignore[arg-type]
+    errs = github_actions_pins_drift._check_file(wf, pins)
     assert errs == [f'{wf}: org/act@v1 must be pinned to a 40-char commit SHA']
     other = 'b' * 40
     wf.write_text(f'      - uses: org/act@{other} # v1.2.3\n', encoding='utf-8')
-    errs = github_actions_pins._check_file(wf, pins)  # type: ignore[arg-type]
+    errs = github_actions_pins_drift._check_file(wf, pins)
     assert errs == [f'{wf}: org/act@{other} expected @{sha}']
-    assert github_actions_pins._apply_file(wf, pins) is True  # type: ignore[arg-type]
+    assert github_actions_pins._apply_file(wf, pins) is True
     text = wf.read_text(encoding='utf-8')
     assert text == f'      - uses: org/act@{sha} # v1.2.3\n'
     assert github_actions_pins._repo_root().name != ''

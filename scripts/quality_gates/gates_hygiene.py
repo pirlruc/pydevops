@@ -63,10 +63,17 @@ def _vulture_report_count(report: Path) -> int | None:
 def _row(gate: str, count: int | None, what: str) -> tuple[dict[str, object], list[str]]:
     """Build one row: zero findings pass, an unusable report fails closed."""
     if count is None:
-        row = {'gate': gate, 'actual': f'missing or invalid {what} report', 'required': '0', 'ok': False}
+        row = {
+            'gate': gate,
+            'actual': f'missing or invalid {what} report',
+            'required': '0',
+            'ok': False,
+        }
         return row, [f'{what} report']
     ok = count == 0
-    return {'gate': gate, 'actual': str(count), 'required': '0', 'ok': ok}, [] if ok else [f'{what} findings']
+    return {'gate': gate, 'actual': str(count), 'required': '0', 'ok': ok}, [] if ok else [
+        f'{what} findings'
+    ]
 
 
 def gate_vulture_deptry(root: Path) -> tuple[RowList, list[str]]:
@@ -93,5 +100,10 @@ def gate_hypothesis_profile(root: Path) -> tuple[RowList, list[str]]:
     lines = report.read_text(encoding='utf-8').splitlines() if report.is_file() else []
     result = lines[0] if lines else 'missing hypothesis_profile.txt'
     ok = result.startswith('ok:')
-    row = {'gate': f'Hypothesis profile ({profile})', 'actual': result, 'required': 'derandomize=True', 'ok': ok}
+    row = {
+        'gate': f'Hypothesis profile ({profile})',
+        'actual': result,
+        'required': 'derandomize=True',
+        'ok': ok,
+    }
     return [row], [] if ok else ['hypothesis profile']

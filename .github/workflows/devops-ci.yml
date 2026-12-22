@@ -217,7 +217,7 @@ jobs:
           set -euo pipefail
           python3 scripts/export_quality_tools_requirements.py
           git diff --exit-code -- .github/dependencies/quality-tools/requirements.txt
-          python3 scripts/github_actions_pins.py --check
+          python3 -m scripts.github_actions_pins --check
       - name: Prepare log capture for job summary
         run: mkdir -p _ci_summary
       - id: pytest
@@ -226,7 +226,37 @@ jobs:
         run: |
           set -euo pipefail
           set -o pipefail
-          uv run pytest 2>&1 | tee _ci_summary/pytest.txt
+          uv run pytest --cov-report=json:_ci_summary/coverage.json 2>&1 | tee _ci_summary/pytest.txt
+      - id: coverage_modules
+        name: Enforce coverage floors on every authored module
+        # PY-TEST-002: statement and branch coverage per module, not only the total.
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          set -o pipefail
+          {
+            bash scripts/authored_modules.sh scripts scripts/vendored_modules.txt
+            bash scripts/authored_modules.sh src scripts/vendored_modules.txt
+          } > _ci_summary/authored.txt
+          uv run python -m scripts.coverage_modules _ci_summary/coverage.json \
+            --profile scripts/python.profile.thresholds.yml --authored _ci_summary/authored.txt
+      - id: ruff_format
+        name: Check formatting of authored code
+        # PY-RUN-002: vendored scaffold copies are formatted upstream and left out.
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          set -o pipefail
+          uv run ruff format --check scripts src tests \
+            --exclude "$(paste -sd, scripts/vendored_modules.txt)" 2>&1 | tee _ci_summary/ruff_format.txt
+      - id: mypy
+        name: Type-check with mypy strict
+        # PY-RUN-005: [tool.mypy] strict = true over scripts, src and tests.
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          set -o pipefail
+          uv run mypy 2>&1 | tee _ci_summary/mypy.txt
       - id: pylint
         name: Lint scripts directory
         continue-on-error: true
@@ -243,112 +273,21 @@ jobs:
           FAIL_UNDER="$(PYTHONPATH=. uv run python -c 'from pathlib import Path; from scripts.org_thresholds import load_python_floors; print(int(load_python_floors(Path("."))["doc_coverage"]))')"
           uv run interrogate scripts -vv --fail-under "${FAIL_UNDER}" 2>&1 | tee _ci_summary/interrogate.txt
       - id: radon_cc
-        name: Enforce complexity limits on gates
+        name: Enforce complexity limits on every authored module
+        # PY-CPLX-001: scripts/ and src/, vendored copies excluded; quality_gates keeps its cap of 5.
         continue-on-error: true
         run: |
           set -euo pipefail
           set -o pipefail
-          uv run python << 'PY' | tee _ci_summary/radon_cc.txt
-          import json
-          import os
-          import subprocess
-          import sys
-          from pathlib import Path
-
-          os.environ.setdefault("PYTHONPATH", ".")
-          sys.path.insert(0, ".")
-          from scripts.org_thresholds import load_python_floors, self_ci_max_cyclomatic
-
-          floors = load_python_floors(Path("."))
-          # Self-CI CC cap is min(org High 8, 5). Stricter than High; no deviation.
-          limit = self_ci_max_cyclomatic(floors)
-          root = Path("scripts/quality_gates")
-          py_files = sorted(p.name for p in root.glob("*.py"))
-          print("Radon CC — scope: scripts/quality_gates/*.py")
-          print(f"Modules scanned ({len(py_files)}): {', '.join(py_files)}")
-          print()
-          raw = subprocess.check_output(
-              ["uv", "run", "radon", "cc", "-j", str(root)],
-              text=True,
-          )
-          data = json.loads(raw)
-          rows: list[tuple[str, float, int]] = []
-          overall_max = 0.0
-          for path in sorted(data.keys()):
-              blocks = data[path]
-              if not isinstance(blocks, list):
-                  continue
-              max_c = 0.0
-              n = 0
-              for b in blocks:
-                  if isinstance(b, dict) and "complexity" in b:
-                      max_c = max(max_c, float(b["complexity"]))
-                      n += 1
-              if n:
-                  rel = str(Path(path).as_posix())
-                  rows.append((rel, max_c, n))
-                  overall_max = max(overall_max, max_c)
-          print(f"{'File':<48} {'Max CC':>8}  {'Blocks':>8}")
-          print("-" * 68)
-          for rel, max_c, n in rows:
-              print(f"{rel:<48} {max_c:>8.1f}  {n:>8d}")
-          print("-" * 68)
-          print(f"{'Overall max CC (across files)':<48} {overall_max:>8.1f}  (limit ≤ {limit})")
-          if overall_max > limit:
-              print(f"FAIL: max cyclomatic complexity {overall_max} exceeds {limit}", file=sys.stderr)
-              sys.exit(1)
-          print("PASS: cyclomatic complexity within limit.")
-          PY
+          uv run python -m scripts.radon_authored cc 2>&1 | tee _ci_summary/radon_cc.txt
       - id: radon_mi
-        name: Enforce maintainability floor on gates
+        name: Enforce maintainability floor on every authored module
+        # PY-CPLX-002
         continue-on-error: true
         run: |
           set -euo pipefail
           set -o pipefail
-          uv run python << 'PY' | tee _ci_summary/radon_mi.txt
-          import json
-          import os
-          import subprocess
-          import sys
-          from pathlib import Path
-
-          os.environ.setdefault("PYTHONPATH", ".")
-          sys.path.insert(0, ".")
-          from scripts.org_thresholds import load_python_floors
-
-          floors = load_python_floors(Path("."))
-          floor = floors["min_maintainability_index"]
-          root = Path("scripts/quality_gates")
-          files = sorted(root.glob("*.py"))
-          paths = [str(p) for p in files]
-          print("Radon MI — scope: scripts/quality_gates/*.py")
-          print(f"Modules scanned ({len(paths)}): {', '.join(p.name for p in files)}")
-          print()
-          raw = subprocess.check_output(["uv", "run", "radon", "mi", "-j", *paths], text=True)
-          data = json.loads(raw)
-          rows: list[tuple[str, float, str]] = []
-          for path in sorted(data.keys()):
-              meta = data[path]
-              if not isinstance(meta, dict):
-                  continue
-              mi = float(meta.get("mi", 0.0))
-              rnk = meta.get("rank", "?")
-              rnk_s = rnk if isinstance(rnk, str) else "?"
-              rows.append((str(Path(path).as_posix()), mi, rnk_s))
-          print(f"{'File':<48} {'MI':>10}  {'Rank':>6}")
-          print("-" * 70)
-          for rel, mi, rnk_s in rows:
-              print(f"{rel:<48} {mi:>10.2f}  {rnk_s:>6}")
-          print("-" * 70)
-          mins = min((mi for _, mi, _ in rows), default=0.0)
-          print(f"{'Minimum MI (worst file)':<48} {mins:>10.2f}  (must be > {floor})")
-          bad = [(rel, mi) for rel, mi, _ in rows if mi <= floor]
-          if bad:
-              for rel, mi in bad:
-                  print(f"FAIL: {rel}: MI {mi:.2f} (must be > {floor})", file=sys.stderr)
-              sys.exit(1)
-          print("PASS: maintainability index above floor for all files.")
-          PY
+          uv run python -m scripts.radon_authored mi 2>&1 | tee _ci_summary/radon_mi.txt
       - id: pip_audit
         name: Audit Python dependencies (pip-audit)
         # PY-SEC-004
@@ -483,13 +422,16 @@ jobs:
           PY
       - name: Scripts quality — job summary
         if: always()
-        run: uv run python scripts/ci_scripts_job_summary.py >> "${GITHUB_STEP_SUMMARY}"
+        run: uv run python -m scripts.ci_scripts_job_summary >> "${GITHUB_STEP_SUMMARY}"
       - name: Gate — scripts job
         if: always()
         env:
           PYTEST_OUTCOME: ${{ steps.pytest.outcome }}
+          RUFF_FORMAT_OUTCOME: ${{ steps.ruff_format.outcome }}
+          MYPY_OUTCOME: ${{ steps.mypy.outcome }}
           PYLINT_OUTCOME: ${{ steps.pylint.outcome }}
           DOCSTRINGS_OUTCOME: ${{ steps.docstrings.outcome }}
+          COVERAGE_MODULES_OUTCOME: ${{ steps.coverage_modules.outcome }}
           RADON_CC_OUTCOME: ${{ steps.radon_cc.outcome }}
           RADON_MI_OUTCOME: ${{ steps.radon_mi.outcome }}
           PIP_AUDIT_OUTCOME: ${{ steps.pip_audit.outcome }}
@@ -497,8 +439,11 @@ jobs:
           set -euo pipefail
           failed=()
           if [ "${PYTEST_OUTCOME}" != "success" ]; then failed+=("pytest"); fi
+          if [ "${RUFF_FORMAT_OUTCOME}" != "success" ]; then failed+=("ruff format"); fi
+          if [ "${MYPY_OUTCOME}" != "success" ]; then failed+=("mypy"); fi
           if [ "${PYLINT_OUTCOME}" != "success" ]; then failed+=("pylint"); fi
           if [ "${DOCSTRINGS_OUTCOME}" != "success" ]; then failed+=("interrogate"); fi
+          if [ "${COVERAGE_MODULES_OUTCOME}" != "success" ]; then failed+=("coverage per module"); fi
           if [ "${RADON_CC_OUTCOME}" != "success" ]; then failed+=("Radon CC"); fi
           if [ "${RADON_MI_OUTCOME}" != "success" ]; then failed+=("Radon MI"); fi
           if [ "${PIP_AUDIT_OUTCOME}" != "success" ]; then failed+=("pip-audit"); fi

@@ -2,5 +2,5 @@
 
 from _pytest.nodes import Item
 
-if not hasattr(Item, "_nodeid"):
-    Item._nodeid = property(lambda self: self.nodeid)
+if not hasattr(Item, '_nodeid'):
+    setattr(Item, '_nodeid', property(lambda self: self.nodeid))

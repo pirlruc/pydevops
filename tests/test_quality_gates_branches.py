@@ -320,10 +320,7 @@ def test_mypy_lineprecision_sums_rows_without_total(tmp_path: Path) -> None:
     d = tmp_path / 'mypy-reports' / 'lineprecision'
     d.mkdir(parents=True)
     (d / 'lineprecision.txt').write_text(
-        'Name Lines Precise Imprecise Any Empty Unanalyzed\n'
-        '---\n'
-        'a 10 9 1 0 0 0\n'
-        'b 20 18 2 0 0 0\n',
+        'Name Lines Precise Imprecise Any Empty Unanalyzed\n---\na 10 9 1 0 0 0\nb 20 18 2 0 0 0\n',
         encoding='utf-8',
     )
     assert mypy_lineprecision_totals(tmp_path) == (30, 27, 3)
@@ -337,10 +334,7 @@ def test_mypy_any_exprs_sums_rows_without_total(tmp_path: Path) -> None:
     d = tmp_path / 'mypy-reports' / 'anyexprs'
     d.mkdir(parents=True)
     (d / 'any-exprs.txt').write_text(
-        'Name Anys Exprs Coverage\n'
-        '---\n'
-        'a 1 10 90.00%\n'
-        'b 1 10 90.00%\n',
+        'Name Anys Exprs Coverage\n---\na 1 10 90.00%\nb 1 10 90.00%\n',
         encoding='utf-8',
     )
     anys, exprs, cov = mypy_any_exprs_totals(tmp_path) or (0, 0, 0.0)
@@ -388,9 +382,7 @@ def test_mypy_any_exprs_total_bad_coverage_token(tmp_path: Path) -> None:
     d = tmp_path / 'mypy-reports' / 'anyexprs'
     d.mkdir(parents=True)
     (d / 'any-exprs.txt').write_text(
-        'Name Anys Exprs Coverage\n'
-        '---\n'
-        'Total 1 2 bad%\n',
+        'Name Anys Exprs Coverage\n---\nTotal 1 2 bad%\n',
         encoding='utf-8',
     )
     assert mypy_any_exprs_totals(tmp_path) is None
@@ -403,10 +395,7 @@ def test_mypy_any_exprs_row_value_error_skipped(tmp_path: Path) -> None:
     d = tmp_path / 'mypy-reports' / 'anyexprs'
     d.mkdir(parents=True)
     (d / 'any-exprs.txt').write_text(
-        'Name Anys Exprs Coverage\n'
-        '---\n'
-        'bad 1 x 90.00%\n'
-        'm 0 10 100.00%\n',
+        'Name Anys Exprs Coverage\n---\nbad 1 x 90.00%\nm 0 10 100.00%\n',
         encoding='utf-8',
     )
     assert mypy_any_exprs_totals(tmp_path) == (0, 10, 100.0)
@@ -419,9 +408,7 @@ def test_mypy_imprecision_zero_lines(tmp_path: Path) -> None:
     d = tmp_path / 'mypy-reports' / 'lineprecision'
     d.mkdir(parents=True)
     (d / 'lineprecision.txt').write_text(
-        'Name Lines Precise Imprecise Any Empty Unanalyzed\n'
-        '---\n'
-        'Total 0 0 0 0 0 0\n',
+        'Name Lines Precise Imprecise Any Empty Unanalyzed\n---\nTotal 0 0 0 0 0 0\n',
         encoding='utf-8',
     )
     assert mypy_imprecision_pct(tmp_path) is None
@@ -434,10 +421,7 @@ def test_mypy_any_exprs_prefers_total_row(tmp_path: Path) -> None:
     d = tmp_path / 'mypy-reports' / 'anyexprs'
     d.mkdir(parents=True)
     (d / 'any-exprs.txt').write_text(
-        'Name Anys Exprs Coverage\n'
-        '---\n'
-        'noise 9 10 10.00%\n'
-        'Total 0 100 100.00%\n',
+        'Name Anys Exprs Coverage\n---\nnoise 9 10 10.00%\nTotal 0 100 100.00%\n',
         encoding='utf-8',
     )
     assert mypy_any_exprs_totals(tmp_path) == (0, 100, 100.0)
@@ -445,7 +429,10 @@ def test_mypy_any_exprs_prefers_total_row(tmp_path: Path) -> None:
 
 def test_mypy_report_usable_helpers(tmp_path: Path) -> None:
     """Artifact substance helpers return None when reports are missing."""
-    from scripts.quality_gates.readers_mypy import mypy_any_exprs_report_usable, mypy_lineprecision_report_usable
+    from scripts.quality_gates.readers_mypy import (
+        mypy_any_exprs_report_usable,
+        mypy_lineprecision_report_usable,
+    )
 
     assert mypy_lineprecision_report_usable(tmp_path) is None
     assert mypy_any_exprs_report_usable(tmp_path) is None

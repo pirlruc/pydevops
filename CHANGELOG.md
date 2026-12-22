@@ -17,6 +17,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - `python-quality.yml` `typecheck_strict` defaults to `true`. A caller that relied on the old default sets `false` and records a deviation (PY-RUN-005, PDO-GATEREAD-001).
 - `python-scripts.yml` fails when an authored module is missing from the coverage report. A module that no test imports was never checked (CI-035, PY-TEST-002, PDO-GATEREAD-001).
 
+### Changed: self-CI gates
+
+- `devops-ci.yml` `ci-scripts` and `scripts/check-ci-local.sh` run Radon CC and MI over every authored module of `scripts/` and `src/` at the profile floors (CC 8, MI above 40), and keep the cap of 5 on `scripts/quality_gates`. They covered `scripts/quality_gates` only. Seven blocks and eight modules were over the floors and are refactored without a behaviour change (PY-CPLX-001, PY-CPLX-002, PDO-SELFGATE-001).
+- The same jobs check statement and branch coverage of each authored module with `scripts/coverage_modules.py`, and fail on a module the report does not measure or on an empty report. They checked the 95% total only, and 19 modules were below it (PY-TEST-002, PDO-SELFGATE-001).
+- The same jobs run `mypy` with `strict = true` and `ruff format --check`. Authored code, tests and the PyYAML stubs now pass; the vendored scaffold modules in `scripts/vendored_modules.txt` stay out of mypy and the format check (PY-RUN-002, PY-RUN-005, PDO-SELFGATE-001).
+
 ### Fixed
 
 - `scripts/gate-aggregate.sh` fails on a cancelled step. Only a skipped step is no finding; a cancelled one never finished its check (CI-035, PDO-AGGCANCEL-001).

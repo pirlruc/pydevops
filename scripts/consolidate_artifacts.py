@@ -8,12 +8,13 @@ import os
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from scripts.mdutil import markdown_fenced_code_block, sanitize_markdown_table_cell
 from scripts.quality_gates.jsonutil import gates_rows_and_passed
 
 
-def _md_table(rows: list[dict]) -> str:
+def _md_table(rows: list[dict[str, Any]]) -> str:
     """Render gate rows as a Markdown table."""
     if not rows:
         return '_No gate rows._\n'
@@ -52,7 +53,7 @@ def _tool_console_summary(out: Path) -> str:
     return '\n'.join(blocks) if blocks else ''
 
 
-def _gates_rows_passed_and_note(out: Path) -> tuple[list[dict], bool, str]:
+def _gates_rows_passed_and_note(out: Path) -> tuple[list[dict[str, Any]], bool, str]:
     """Parse ``gates.json`` if present; else fail-closed with an explanatory note."""
     gates_path = out / 'gates.json'
     if not gates_path.is_file():
