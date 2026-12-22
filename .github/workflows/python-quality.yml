@@ -83,9 +83,10 @@ on:
         type: string
         default: ''
       typecheck_strict:
-        description: Pass --strict to mypy (PDO-STRICT-001). Exit code is always blocking.
+        description: Pass --strict to mypy (PDO-STRICT-001, PY-RUN-005). Exit code is always blocking.
+          Set false only for a deviation that records it.
         type: boolean
-        default: false
+        default: true
       installable_app:
         description: >-
           False for a pyproject.toml that is not an installable app (PDO-PYPROJECT-001).

@@ -89,7 +89,7 @@ runs:
           cat > "$TMP/ruff-qaas.toml" <<EOF
         extend = "${EXTEND}"
         [lint]
-        select = ["E", "F", "D"]
+        extend-select = ["E", "F", "D"]
         [lint.pydocstyle]
         convention = "${CONV}"
         EOF
@@ -149,4 +149,7 @@ runs:
           done
         fi
         ruff check . "${excludes[@]}" --config "$TMP/ruff-qaas.toml" --output-format=json > "$OUT/ruff.json" || true
-        ruff format --check . "${excludes[@]}" > "$OUT/ruff_format.txt" 2>&1 || true
+        # The exit code is the gate input (PY-QUAL-001): 0 clean, 1 would reformat, 2 error.
+        _fmt=0
+        ruff format --check . "${excludes[@]}" > "$OUT/ruff_format.txt" 2>&1 || _fmt=$?
+        echo "${_fmt}" > "$OUT/ruff_format.exit"

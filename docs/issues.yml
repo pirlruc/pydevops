@@ -1698,6 +1698,138 @@ milestones:
             verification:
               - check_rescan_parity reports every rescan entry as matching
               - The structure tests pass on both variants
+      - id: PDO-GATEREAD-001
+        status: open
+        title: Make every written gate result decide the job
+        decision: >-
+          In the context of the reusable Python workflows and this repository's
+          own CI, facing tool results that are written but never read, filters
+          on fields a tool does not emit, and inputs that replace the caller's
+          configuration, we decided to fail on each of them and to state the
+          stricter behaviour in the changelog, to achieve gates that fail when
+          the code fails, accepting that a caller that passed by accident turns
+          red on its next upgrade.
+        overview:
+          problem: >-
+            python-quality writes ruff format output that no gate reads, and its
+            generated ruff config replaces the caller's rule selection.
+            typecheck_strict defaults to false. python-scripts checks only the
+            modules in the coverage report and counts conftest.py as authored
+            code. The self-CI pip-audit step filters on a severity that
+            pip-audit JSON does not carry, so it never fails. python-release
+            installs an unpinned uv and cyclonedx-bom. Two reusables default to
+            90-minute jobs and three keep artifacts 7 days.
+          goal: >-
+            Each of these results decides its job, and the workflows meet
+            CI-003, CI-039 and CI-041.
+        acceptance_criteria:
+          - Unformatted caller code fails python-quality at every strictness level
+          - A caller's ruff select is kept and the QaaS rules are added with extend-select
+          - typecheck_strict defaults to true and every input is documented
+          - python-scripts fails on an authored module that is missing from the coverage report
+          - conftest.py is test code in the gates and the mutation staging
+          - The self-CI pip-audit step fails on any finding
+          - python-release pins uv and hash-locks its tools, with harden-runner
+          - Reusable job timeouts are at most 60 minutes by default, and artifacts are kept 1 day
+        guardrail_refs:
+          - PY-QUAL-001
+          - PY-RUN-002
+          - PY-RUN-005
+          - PY-SEC-004
+          - PY-TEST-002
+          - CI-003
+          - CI-035
+          - CI-039
+          - CI-041
+          - CI-051
+        tasks:
+          - id: PDO-GATEREAD-001-T1
+            status: open
+            title: Fail python-quality and python-scripts on the results they write
+            instructions:
+              files:
+                - .github/actions/qa-app-install-and-ruff/action.yml
+                - scripts/ci_run_quality.sh
+                - scripts/quality_gates/
+                - scripts/python_scripts_gates.sh
+                - scripts/scripts_floors.py
+                - .github/workflows/python-quality.yml
+                - .github/workflows/devops-ci.yml
+            verification:
+              - A test or fixture for each fix fails before it and passes after it
+              - sh scripts/check-ci-local.sh
+          - id: PDO-GATEREAD-001-T2
+            status: open
+            title: Pin the release tools and bound the timeouts and retention
+            instructions:
+              files:
+                - .github/workflows/python-release.yml
+                - .github/workflows/python-mutation.yml
+                - .github/workflows/python-scripts.yml
+                - .github/workflows/python-package.yml
+            verification:
+              - check_workflow_jobs and the pin checks pass
+              - sh scripts/check-ci-local.sh
+      - id: PDO-SELFGATE-001
+        status: open
+        title: Hold this repository's own code to the Python floors it enforces
+        decision: >-
+          In the context of the self-CI of pydevops, facing a type checker and a
+          formatter that never run on its own code, a coverage floor on the
+          total only, and complexity gates on one package, we decided to run
+          strict mypy and ruff format, per-module statement and branch floors,
+          and radon on every authored module, to achieve the floors this
+          repository enforces on its callers, accepting refactors of the
+          scorecard and license helpers.
+        overview:
+          problem: >-
+            mypy reports 19 errors and ruff format would change 29 files; neither
+            runs in ci-scripts. Coverage is a 95% total without branches, and 19
+            modules are under 95% on statements or branches. Radon checks only
+            scripts/quality_gates; seven blocks are over CC 8 and eight modules
+            under MI 40 elsewhere.
+          goal: >-
+            ci-scripts and the local CI fail on a type error, a format change, a
+            module under its coverage floor, or a block over the complexity cap.
+        acceptance_criteria:
+          - Strict mypy and ruff format --check run in ci-scripts and in check-ci-local.sh, vendored modules excluded
+          - Each authored module meets the statement and branch floors of the profile
+          - Radon covers every authored module with the CC cap and the MI floor
+        guardrail_refs:
+          - PY-RUN-002
+          - PY-RUN-005
+          - PY-TEST-002
+          - PY-CPLX-001
+          - PY-CPLX-002
+        tasks:
+          - id: PDO-SELFGATE-001-T1
+            status: open
+            title: Run strict mypy and ruff format on this repository
+            instructions:
+              files:
+                - pyproject.toml
+                - .github/workflows/devops-ci.yml
+                - scripts/check-ci-local.sh
+            verification:
+              - uv run mypy and ruff format --check pass in the local CI
+          - id: PDO-SELFGATE-001-T2
+            status: open
+            title: Check coverage per module with branches
+            instructions:
+              files:
+                - pyproject.toml
+                - tests/
+            verification:
+              - Every authored module meets the statement and branch floors
+          - id: PDO-SELFGATE-001-T3
+            status: open
+            title: Run radon on every authored module
+            instructions:
+              files:
+                - .github/workflows/devops-ci.yml
+                - scripts/check-ci-local.sh
+            verification:
+              - No block over the CC cap and no module under the MI floor
 
   - name: Wave 6
     epics:

@@ -35,10 +35,10 @@ profile="$(cd -- "$(dirname -- "${profile}")" && pwd)/$(basename -- "${profile}"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 
-# Authored modules: every script and no test, less the vendored ones.
+# Authored modules: every script and no test code (test_*.py, *_test.py, conftest.py), less
+# the vendored ones.
 printf '%s\n' "${EXCLUDE:-}" | sed -e '/^[[:space:]]*$/d' -e 's#^\./##' >"${work}/exclude"
-find "${scripts}" -name '*.py' ! -name 'test_*.py' | sort |
-    { grep -vxF -f "${work}/exclude" || true; } >"${work}/authored"
+bash "${devops}/scripts/authored_modules.sh" "${scripts}" "${work}/exclude" >"${work}/authored"
 if [ ! -s "${work}/authored" ]; then
     echo "::error::CI-035: '${scripts}' has no authored module to check"
     exit 1
@@ -78,5 +78,6 @@ while IFS= read -r line; do
     fi
 done <<<"${RECORDED_MI:-}"
 (cd "${devops}" && python -m scripts.scripts_floors "${work}/coverage.json" \
-    --cc "${work}/cc.json" --mi "${work}/mi.json" --profile "${profile}" "${recorded[@]}")
+    --cc "${work}/cc.json" --mi "${work}/mi.json" --profile "${profile}" \
+    --authored "${work}/authored" "${recorded[@]}")
 echo "python scripts gates ok"

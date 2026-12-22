@@ -475,14 +475,11 @@ jobs:
                   )
           else:
               print("PIP-AUDIT FINDINGS: none")
-          if sev_counts["medium"] > 0 or sev_counts["high"] > 0 or sev_counts["critical"] > 0:
-              print(
-                  "FAIL: pip-audit found medium/high/critical vulnerabilities "
-                  f"(M={sev_counts['medium']} H={sev_counts['high']} C={sev_counts['critical']}).",
-                  file=sys.stderr,
-              )
+          # pip-audit JSON has no severity, so every finding is unknown: any finding fails (PY-SEC-004).
+          if total > 0:
+              print(f"FAIL: pip-audit found {total} vulnerabilities.", file=sys.stderr)
               sys.exit(1)
-          print("PASS: no medium/high/critical pip-audit vulnerabilities.")
+          print("PASS: no pip-audit vulnerabilities.")
           PY
       - name: Scripts quality — job summary
         if: always()

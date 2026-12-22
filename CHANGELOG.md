@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed: stricter, can turn a caller red
+
+- `python-quality.yml` fails when `ruff format --check` would reformat a file. It wrote the result and never read it. The failure names the files, and a missing report fails too (PY-QUAL-001, PY-RUN-002, PDO-GATEREAD-001).
+- The temporary ruff config of `qa-app-install-and-ruff` uses `extend-select`, so the caller's own rule selection is kept and E, F and D are added. It replaced the selection before (CI-051, PDO-GATEREAD-001).
+- `python-quality.yml` `typecheck_strict` defaults to `true`. A caller that relied on the old default sets `false` and records a deviation (PY-RUN-005, PDO-GATEREAD-001).
+- `python-scripts.yml` fails when an authored module is missing from the coverage report. A module that no test imports was never checked (CI-035, PY-TEST-002, PDO-GATEREAD-001).
+
+### Fixed
+
+- `python-scripts.yml` treats `conftest.py` and `*_test.py` as test code, so vulture no longer flags pytest fixtures (PY-QUAL-003, PDO-GATEREAD-001).
+- The pip-audit step of `devops-ci.yml` fails on any finding. It counted only medium, high and critical, but pip-audit reports no severity, so it never failed (PY-SEC-004, PDO-GATEREAD-001).
+- `docs/workflows.md` documents `typecheck_strict`, `license_allow_list`, and the `python-codeql.yml` inputs.
+
 ## [3.18.1] - 2026-12-22
 
 ### Changed

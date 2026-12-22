@@ -210,3 +210,30 @@ def test_main_fails_closed_on_a_missing_file(
     (tmp_path / 'coverage.json').unlink()
     assert sf.main(inputs) == 1
     assert 'cannot check the floors' in capsys.readouterr().out
+
+
+def test_report_fails_an_authored_module_it_does_not_measure() -> None:
+    """A module no test imports is not measured; that is a failure (CI-035, PY-TEST-002)."""
+    report = {'files': {'scripts/a.py': summary((1, 1), (0, 0))}}
+    found = sf.report_failures(
+        report, ({}, {}), FLOORS, {}, authored=['scripts/a.py', './scripts/b.py']
+    )
+    assert found == ['PY-TEST-002: scripts/b.py is authored but the coverage report does not measure it']
+
+
+def test_report_accepts_authored_modules_that_are_all_measured() -> None:
+    """Every authored module in the report adds no failure."""
+    report = {'files': {'scripts/a.py': summary((1, 1), (0, 0))}}
+    cc = {'scripts/a.py': [{'name': 'f', 'complexity': 1}]}
+    mi = {'scripts/a.py': {'mi': 90.0}}
+    assert sf.report_failures(report, (cc, mi), FLOORS, {}, authored=['scripts/a.py']) == []
+
+
+def test_main_reads_the_authored_list(
+    inputs: list[str], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """--authored names the modules the report must contain."""
+    authored = tmp_path / 'authored'
+    authored.write_text('a.py\nunused.py\n\n', encoding='utf-8')
+    assert sf.main([*inputs, '--authored', str(authored)]) == 1
+    assert 'unused.py is authored but the coverage report does not measure it' in capsys.readouterr().out
