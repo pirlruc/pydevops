@@ -6,3 +6,4 @@ max_cyclomatic_complexity: 8      # PY-CPLX-001
 avg_cyclomatic_complexity: 5      # PY-CPLX-001
 min_maintainability_index: 40     # PY-CPLX-002
 avg_maintainability_index: 60     # PY-CPLX-002
+mutation_score_min: 70            # PY-TEST-005

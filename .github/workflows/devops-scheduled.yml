@@ -57,6 +57,20 @@ jobs:
       profile: scripts/python.profile.thresholds.yml
       # This repository is stricter than the org floor.
       min_score: '85'
+  # pip-audit and the mutation score of the flat-script fixture, through the
+  # scheduled mode of python-scripts.yml (PDO-SCRIPTS-001).
+  scheduled-scripts:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/python-scripts.yml
+    with:
+      mode: scheduled
+      working_directory: fixtures/flat
+      locks: tools.txt
+      profile: profile.thresholds.yml
+      devops_repository: pirlruc/pydevops
+      devops_ref: ${{ github.sha }}
+      concurrency_suffix: scheduled-scripts
   scheduled-eol:
     name: Scheduled — Python EOL watch
     runs-on: ubuntu-24.04
