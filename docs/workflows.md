@@ -226,8 +226,8 @@ ______________________________________________________________________
 commondevops security orchestrator (workflow lint, OpenSSF Scorecard, token audit, and rescans of
 the images in the newest release), **Mutmut** (`mutmut run` → `export-cicd-stats` →
 `python3 -m scripts.mutmut_score_gate`) with artifact upload, and the **Python EOL watch**.
-The mutation floor is `mutation_score_min` in `docs/guardrails/python/profile.thresholds.yml`
-(PY-TEST-005). A missing file or key fails the job. `MUTMUT_MIN_SCORE` can only raise the floor;
+The mutation floor is `mutation_score_min` in the profile that `MUTMUT_PROFILE` names; this
+repository passes its vendored `scripts/python.profile.thresholds.yml` (PY-TEST-005). A missing file or key fails the job. `MUTMUT_MIN_SCORE` can only raise the floor;
 this repository sets 85.
 
 **`GITHUB_TOKEN` scopes:** Per job (`contents`, `actions`, `issues`, `security-events`, `id-token`).

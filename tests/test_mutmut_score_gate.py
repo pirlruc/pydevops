@@ -10,6 +10,14 @@ import pytest
 from scripts import mutmut_score_gate as msg
 
 
+@pytest.fixture(autouse=True)
+def _profile_floor_zero(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give every test a profile, so none depends on the guardrails checkout."""
+    profile = tmp_path / 'default-profile.thresholds.yml'
+    profile.write_text('mutation_score_min: 0\n', encoding='utf-8')
+    monkeypatch.setenv('MUTMUT_PROFILE', str(profile))
+
+
 def test_gate_passes_at_threshold(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Score exactly at minimum passes."""
     p = tmp_path / 'stats.json'

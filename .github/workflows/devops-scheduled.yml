@@ -76,7 +76,8 @@ jobs:
           mutmut export-cicd-stats
       - name: Gate — mutation score (profile floor; this repo is stricter at 85%)
         env:
-          MUTMUT_PROFILE: docs/guardrails/python/profile.thresholds.yml
+          # The vendored copy; threshold-drift keeps it equal to guardrails.
+          MUTMUT_PROFILE: scripts/python.profile.thresholds.yml
           MUTMUT_MIN_SCORE: '85'
         run: python3 -m scripts.mutmut_score_gate
       - name: Upload mutation results artifact
