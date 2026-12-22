@@ -12,6 +12,8 @@ dependencies = []
 
 [dependency-groups]
 dev = ["pytest==9.1.1", "pytest-cov==7.1.0"]
+# python-mutation.yml runs mutmut from this environment.
+mutation = ["mutmut==3.10.0"]
 
 [build-system]
 requires = ["hatchling==1.29.0"]
@@ -32,3 +34,8 @@ source-roots = ["src"]
 # Tests use assert. Bandit reads this table only when it exists.
 [tool.bandit]
 exclude_dirs = ["tests"]
+
+# python-mutation.yml runs mutmut with these settings (PY-TEST-005).
+[tool.mutmut]
+source_paths = ["src"]
+pytest_add_cli_args = ["-p", "no:cov"]

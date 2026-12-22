@@ -113,6 +113,8 @@ GitHub Releases are **`python-release.yml`**, not this workflow. A caller grants
 | `test_compose_file`   | string  | no       | empty                   | Compose file started before tests. Mounts the runner Docker socket and uses the host network only when set                                                                                                              |
 | `test_compose_services` | string | no      | empty                   | Space-separated service names. Empty starts every service in the file                                                                                                                                                    |
 | `generated_paths`     | string  | no       | empty                   | Generated trees separated by commas, spaces, or line breaks, relative to `working_directory`. Ruff, pylint, mypy, radon, pydoclint, interrogate, and bandit skip them. Hand-written code is not a generated path. The top-level `scripts` directory is already skipped; a package named `scripts` is scanned. |
+| `vulture_deptry_gate` | boolean | no      | `false`                 | Fail on dead code (vulture) and on an unused, missing, or transitive dependency (deptry) (PY-QUAL-003). `[tool.vulture]` and `[tool.deptry]` in `pyproject.toml` configure them. A missing report fails closed. Needs a ci-python image from 3.14.0, which pydevops 3.14.1 pins. |
+| `hypothesis_profile`  | string  | no       | empty                   | Hypothesis profile for pytest (`--hypothesis-profile`). It must be registered in `tests/conftest.py` with `derandomize=True`, or the gate fails (PY-TEST-004). |
 | `concurrency_suffix`  | string  | no       | empty                   | Tells apart two calls for one directory and Python version in one caller run (CI-058). It is part of the concurrency group, and of every artifact name after `/` and other characters are replaced by `-`. |
 | `docker_compose_file` | string  | no       | `docker-compose.yml`    | Used when `enable_dast` is true                                                                                                                                                                                          |
 | `dast_target_url`     | string  | no       | `http://localhost:8080` | ZAP / Locust target                                                                                                                                                                                                      |
@@ -192,6 +194,23 @@ maximum token policy, ensure it allows at least those scopes for the jobs that r
 
 ______________________________________________________________________
 
+## `python-mutation.yml`
+
+Scheduled mutation testing for a caller (PY-TEST-005). Call it from a `schedule` or
+`workflow_dispatch` workflow, never from `pull_request`: the score is not a pull-request gate.
+
+- mutmut runs from the project environment (`uv sync --locked --all-groups --all-extras`), because
+  it runs the tests in-process. List `mutmut` in a dependency group of `pyproject.toml` and
+  `uv.lock`; without it the job fails with that message. `[tool.mutmut]` selects the code.
+- The floor is `mutation_score_min` in `profile` (default
+  `docs/guardrails/python/profile.thresholds.yml`, relative to `working_directory`). A missing
+  file or key fails. `min_score` can only raise it.
+- The output `mutation_score` is the score in percent, and the stats file is uploaded as
+  `mutmut-results`.
+- Inputs: `devops_repository` and `devops_ref` (CI-034, as for `python-quality.yml`),
+  `working_directory`, `python_version`, `profile`, `min_score`, `timeout_minutes` (default 90),
+  `concurrency_suffix`. The job needs `contents: read`.
+
 ## This DevOps repository only
 
 The following workflows are **not** meant as the primary `uses:` target for application quality
@@ -224,11 +243,9 @@ ______________________________________________________________________
 
 **Purpose:** Weekly **Thursday 06:17 UTC** (`17 6 * * 4`) plus **`workflow_dispatch`**: the
 commondevops security orchestrator (workflow lint, OpenSSF Scorecard, token audit, and rescans of
-the images in the newest release), **Mutmut** (`mutmut run` → `export-cicd-stats` →
-`python3 -m scripts.mutmut_score_gate`) with artifact upload, and the **Python EOL watch**.
-The mutation floor is `mutation_score_min` in the profile that `MUTMUT_PROFILE` names; this
-repository passes its vendored `scripts/python.profile.thresholds.yml` (PY-TEST-005). A missing file or key fails the job. `MUTMUT_MIN_SCORE` can only raise the floor;
-this repository sets 85.
+the images in the newest release, with their signatures verified), mutation testing through
+`python-mutation.yml`, and the **Python EOL watch**. The mutation call passes the vendored
+`scripts/python.profile.thresholds.yml` and a stricter `min_score` of 85.
 
 **`GITHUB_TOKEN` scopes:** Per job (`contents`, `actions`, `issues`, `security-events`, `id-token`).
 

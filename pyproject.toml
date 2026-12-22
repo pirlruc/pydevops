@@ -11,6 +11,12 @@ requires = ["hatchling"]
 dev = [
     {include-group = "quality-tools"},
     {include-group = "scripts"},
+    {include-group = "mutation"},
+]
+# python-mutation.yml runs mutmut from the caller's own environment, so it can
+# import what the tests import (PY-TEST-005).
+mutation = [
+    "mutmut==3.10.0",
 ]
 quality-tools = [
     "bandit==1.9.4",
@@ -25,6 +31,7 @@ quality-tools = [
     "pytest-cov==7.1.0",
     "pytest==9.1.1",
     "ruff==0.16.8",
+    "vulture==2.16",
 ]
 scripts = [
     "radon>=6.0,<7",
@@ -144,4 +151,5 @@ do_not_mutate = [
   "scripts/suppression_rules.py",
 ]
 pytest_add_cli_args = ["-c", "mutmut_pytest.ini", "-p", "no:cov"]
-also_copy = ["mutmut_pytest.ini", "scripts", "src"]
+# Tests read the composite actions under .github.
+also_copy = ["mutmut_pytest.ini", "scripts", "src", ".github"]

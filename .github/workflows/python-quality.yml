@@ -4,6 +4,8 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
   QUALITY_OUTPUT_DIR: ${{ github.workspace }}/quality-output
   CONSUMER_THRESHOLDS: ${{ github.workspace }}/${{ inputs.working_directory }}/docs/guardrails/python/profile.thresholds.yml
+  VULTURE_DEPTRY_GATE: ${{ inputs.vulture_deptry_gate }}
+  HYPOTHESIS_PROFILE: ${{ inputs.hypothesis_profile }}
 on:
   workflow_call:
     inputs:
@@ -64,6 +66,20 @@ on:
         description: >-
           Registry username for container_token. Empty uses github.actor.
           Set this when the package owner is another account.
+        type: string
+        default: ''
+      vulture_deptry_gate:
+        description: >-
+          Fail on dead code (vulture) and on an unused, missing, or transitive
+          dependency (deptry) (PY-QUAL-003). [tool.vulture] and [tool.deptry]
+          in pyproject.toml configure them. Needs a ci-python image from 3.14.0.
+        type: boolean
+        default: false
+      hypothesis_profile:
+        description: >-
+          Hypothesis settings profile for pytest (--hypothesis-profile). The
+          profile is registered in tests/conftest.py and sets derandomize=True,
+          or the test job fails (PY-TEST-004). Empty runs Hypothesis defaults.
         type: string
         default: ''
       typecheck_strict:

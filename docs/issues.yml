@@ -1315,7 +1315,7 @@ milestones:
           - PY-TEST-005
         tasks:
           - id: PDO-TOOLS-001-T1
-            status: open
+            status: done
             title: Design the quality inputs
             instructions:
               files:
@@ -1324,6 +1324,60 @@ milestones:
               - The design names the mutmut score input
             guardrail_refs:
               - PY-TEST-005
+          - id: PDO-TOOLS-001-T2
+            status: done
+            title: Fail on dead code and dependency findings when vulture_deptry_gate is set
+            instructions:
+              files:
+                - .github/workflows/python-quality.yml
+                - scripts/ci_run_quality.sh
+                - scripts/quality_gates/gates_hygiene.py
+                - pyproject.toml
+                - docker/ci-python/requirements.txt
+                - docker/ci-python/requirements-alpine.txt
+            verification:
+              - uv run pytest tests/test_gates_hygiene.py tests/test_hygiene_script.py
+              - A missing report or a vulture tool error fails closed
+            guardrail_refs:
+              - PY-QUAL-003
+          - id: PDO-TOOLS-001-T3
+            status: done
+            title: Run pytest with a derandomized Hypothesis profile
+            instructions:
+              files:
+                - .github/workflows/python-quality.yml
+                - scripts/hypothesis_profile_check.py
+                - scripts/quality_gates/gates_hygiene.py
+            verification:
+              - uv run pytest tests/test_hypothesis_profile_check.py
+              - A profile without derandomize=True fails the gate
+            guardrail_refs:
+              - PY-TEST-004
+          - id: PDO-TOOLS-001-T4
+            status: done
+            title: Add a scheduled python-mutation workflow with a score output
+            instructions:
+              files:
+                - .github/workflows/python-mutation.yml
+                - .github/workflows/devops-scheduled.yml
+                - fixtures/harness/cases.yml
+            verification:
+              - The harness pass case scores 90.91% against a floor of 70, and the fail case fails against 95
+              - The mutation_score output carries the score
+            guardrail_refs:
+              - PY-TEST-005
+          - id: PDO-TOOLS-001-T5
+            status: open
+            title: Offer basedpyright as the type checker instead of mypy
+            instructions:
+              files:
+                - .github/workflows/python-quality.yml
+                - scripts/quality_gates/gates_mypy.py
+            verification:
+              - type_checker accepts mypy or basedpyright, never both (PY-RUN-005)
+              - The High tier states which Any and precision gates basedpyright replaces
+            guardrail_refs:
+              - PY-RUN-005
       - id: PDO-LINT-001
         status: done
         title: Include test source roots in pylint phase and document migration ignore patterns
