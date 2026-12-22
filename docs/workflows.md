@@ -184,7 +184,7 @@ permissions: {}
 
 jobs:
   python-quality:
-    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@3.18.0
+    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@4.0.0
     with: { ... }
     secrets:
       caller_pat: ${{ secrets.caller_pat }}

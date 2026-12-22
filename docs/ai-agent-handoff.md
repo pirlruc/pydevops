@@ -250,3 +250,5 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
 *Last updated: 2026-12-22 — 3.18.0: commondevops v6.31.0, containerdevops 6.26.0, `check_rescan_parity`, ci-python user looked up by id; next: 3.18.1 digest write-back, then 4.0.0 gate fixes (PDO-GATEREAD-001, PDO-SELFGATE-001).*
 
 *Last updated: 2026-12-22 — PDO-SELFGATE-001: self-CI gates per-module coverage, radon on all authored modules, mypy strict and ruff format.*
+
+*Last updated: 2026-12-22 — 4.0.0: `python-release.yml` needs `build_constraints`, `devops_repository`, `devops_ref`; quality reads `ruff format`, `extend-select`, `typecheck_strict` true; self-CI per-module CC/MI and coverage, strict mypy; ci-python stays at 3.18.0 (no image change); next: caller adoption via the PYDEVOPS-001 Epics, scheduled mutation run after the module splits.*
