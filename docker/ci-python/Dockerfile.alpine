@@ -34,8 +34,10 @@ RUN apk add --no-cache \
       cloc=2.08-r0 \
       jq=1.8.2_git20261021-r2 \
       git=2.54.1-r0 \
- && if ! id -u 1000 >/dev/null 2>&1; then \
+ && if ! awk -F: '$3 == 1000 { found = 1 } END { exit !found }' /etc/passwd; then \
       printf 'ci:x:1000:1000::/home/ci:/bin/sh\n' >> /etc/passwd; \
+    fi \
+ && if ! awk -F: '$3 == 1000 { found = 1 } END { exit !found }' /etc/group; then \
       printf 'ci:x:1000:\n' >> /etc/group; \
     fi \
  && mkdir -p /home/ci /workspace \

@@ -1,5 +1,5 @@
 # Push the ci-python Docker Hub Overview without rebuilding the image.
-# The called workflow is containerdevops 6.24.1.
+# The called workflow is containerdevops 6.26.0.
 # Push to main when the Hub page changes. A release event republishes the image.
 
 name: Hub description
@@ -15,11 +15,16 @@ on:
 permissions:
   contents: read
 
+# One push of the Overview at a time; a newer one replaces a waiting one (CI-002).
+concurrency:
+  group: hub-description-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   ci-python:
     permissions:
       contents: read
-    uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
+    uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@3c61eb4aecb95e65638d79f125a109e4bfba20b9 # 6.26.0
     with:
       dockerhub_image: pirlruc/ci-python
       dockerhub_readme: docs/docker-hub.md

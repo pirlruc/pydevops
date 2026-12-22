@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- Pins commondevops v6.31.0 and containerdevops 6.26.0. The registry sweep lists with `packages: read` and holds `packages: write` only in its delete job.
+- `devops-ci.yml` turns on `check_rescan_parity`: a pull request fails when a weekly rescan entry of ci-python uses another ignore file or other dockle exemptions than the image build (CI-047, PDO-RESCANPARITY-001).
+- The ci-python Dockerfiles look up uid and gid 1000 in `/etc/passwd` and `/etc/group` before they add the `ci` user. BusyBox `id -u 1000` reads 1000 as a name, so an Alpine base that already had uid 1000 would get a second entry (DOCKER-LINT-005, PDO-RESCANPARITY-001).
+
+### Added
+
+- ci-python structure test: a `vulture --version` command test, and a test for exactly one passwd and one group entry with id 1000.
+
+### Fixed
+
+- `devops-ci.yml` runs the scripts tests when only `src/` changes.
+- `hub-description.yml` has a concurrency group (CI-002). `publish-pypi.yml` drops a concurrency branch that a dispatch-only workflow never used (CI-058).
+- The Hub Overview shows how to verify the keyless signature of a pinned digest; it no longer says signing is skipped. `docs/workflows.md` no longer calls this repository private. The caller examples pin 3.18.0 (DOC-PUB-001).
+
 ## [3.17.0] - 2026-12-22
 
 ### Added
