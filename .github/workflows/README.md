@@ -12,6 +12,7 @@ These define reusable automation you call with `uses: pirlruc/pydevops/.github/w
 | **`python-quality.yml`** | Main QaaS pipeline (`workflow_call` + `workflow_dispatch`). See [workflows.md](../../docs/workflows.md#python-qualityyml). |
 | **`python-codeql.yml`**  | CodeQL for Python (`workflow_call`). Private repos without code scanning set `run_codeql: false`. |
 | **`python-package.yml`** | Builds the wheel and the source archive from a hash-locked backend, checks them, and uploads one artifact. Needs `contents: read`; the PyPI upload stays in the caller. See [workflows.md](../../docs/workflows.md#python-packageyml). |
+| **`python-scripts.yml`** | Pull-request gates of a repository of flat scripts: tools from a hash-locked file, coverage and complexity per module from the caller profile. Needs `contents: read`. See [workflows.md](../../docs/workflows.md#python-scriptsyml). |
 
 Optional: **`publish-pypi.yml`** is only relevant if the **app** (or this repo) publishes a Python
 package from the same layout; most apps will not call it from the DevOps repo.

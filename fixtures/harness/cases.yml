@@ -2,11 +2,14 @@
 #
 # Every reusable workflow is here. "pass" and "fail" are the inputs of one call
 # each. "copy" takes the fixtures of this repository to the caller. The calls
-# pull the private ci-python and ci-lint images, so only GitHub runs them, and
-# the second repository needs read access to both packages.
+# marked github_only pull the private ci-python and ci-lint images, so only
+# GitHub runs them, and the second repository needs read access to both
+# packages. python-scripts installs its tools from the fixture lock instead.
 copy:
   quality: fixtures/quality
   low/quality: fixtures/quality
+  flat: fixtures/flat
+  low/flat: fixtures/flat
 files:
   README.md: |
     # Caller harness
@@ -22,6 +25,25 @@ files:
     mutation_score_min: 95
   # Untested code drops coverage below the High floor.
   low/quality/src/fixture_quality/extra.py: |
+    """Code that no test reaches."""
+
+
+    def scale(values: list[float], factor: float) -> list[float]:
+        """Return each value times a factor.
+
+        Args:
+            values: Numbers to scale.
+            factor: Multiplier.
+
+        Returns:
+            The scaled numbers.
+        """
+        if factor == 0:
+            return [0.0 for _ in values]
+        return [value * factor for value in values]
+  # A flat script that no test reaches. The fail case lists it as vendored, so
+  # vulture passes and the coverage floor of the module fails (PY-TEST-002).
+  low/flat/scripts/extra.py: |
     """Code that no test reaches."""
 
 
@@ -68,3 +90,9 @@ cases:
     pass: {working_directory: quality, build_constraints: build-constraints.txt, expected_version: 0.1.0, devops_repository: pirlruc/pydevops, concurrency_suffix: pass}
     # A version that differs from the package fails (CI-035).
     fail: {working_directory: quality, build_constraints: build-constraints.txt, expected_version: 9.9.9, devops_repository: pirlruc/pydevops, concurrency_suffix: fail}
+  # The local runner leaves out jobs with harden-runner. A local check runs
+  # scripts/python_scripts_gates.sh on fixtures/flat instead.
+  python-scripts:
+    github_only: [pass, fail]
+    pass: {working_directory: flat, locks: tools.txt, profile: profile.thresholds.yml, devops_repository: pirlruc/pydevops, concurrency_suffix: pass}
+    fail: {working_directory: low/flat, locks: tools.txt, profile: profile.thresholds.yml, exclude: scripts/extra.py, devops_repository: pirlruc/pydevops, concurrency_suffix: fail}

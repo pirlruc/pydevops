@@ -1486,7 +1486,7 @@ milestones:
           verification:
           - check_concurrency_groups.py passes
       - id: PDO-REQUIRED-001
-        status: open
+        status: done
         title: Block a merge on every failed job and test the workflows from another repository
         decision: In the context of reusable workflows that other repositories pin, facing required checks that
           cover only some jobs and tests from inside only, we decided to add the shared required job and the
@@ -1516,7 +1516,7 @@ milestones:
           verification:
           - check_workflow_jobs passes
         - id: PDO-REQUIRED-001-T2
-          status: open
+          status: done
           title: Add the case file for the caller harness
           instructions:
             files:
@@ -1657,7 +1657,7 @@ milestones:
   - name: Wave 6
     epics:
       - id: PDO-WAVE6-001
-        status: open
+        status: done
         title: Adopt commondevops v6.29.0 and containerdevops 6.24.1
         decision: >-
           In the context of maintaining pydevops reusable workflows and the
@@ -1929,7 +1929,7 @@ milestones:
             same workflow on a schedule for pip-audit and the mutation
             score, and deletes its copies.
         acceptance_criteria:
-          - An input selects the flat-script layout, the scripts directory, the tests directory, and the lock file
+          - Inputs name the scripts folder and the hash-locked tool requirements; the caller's pyproject.toml configures the tools and the test paths
           - Coverage, complexity, and docstring floors are read from the caller's docs/guardrails/python profile, as PDO-MUT-001 does
           - A scheduled mode runs pip-audit on every caller lock and mutmut with the score floor, and does not fail the pull-request mode
           - The three documentation repositories can replace their copies in one pull request each
@@ -1941,7 +1941,7 @@ milestones:
           - CI-029
         tasks:
           - id: PDO-SCRIPTS-001-T1
-            status: open
+            status: done
             title: Design the inputs of python-scripts.yml
             instructions:
               files:
@@ -1951,6 +1951,39 @@ milestones:
               - The design names each input and the copied file it replaces in the three documentation repositories
             guardrail_refs:
               - CI-008
+          - id: PDO-SCRIPTS-001-T2
+            status: done
+            title: Run the pull-request gates of a flat-script repository
+            instructions:
+              files:
+                - .github/workflows/python-scripts.yml
+                - scripts/python_scripts_gates.sh
+                - scripts/scripts_floors.py
+                - tests/test_scripts_floors.py
+                - fixtures/flat
+                - fixtures/harness/cases.yml
+            verification:
+              - uv run pytest tests/test_scripts_floors.py passes with full branch coverage of scripts_floors.py
+              - The caller harness passes the flat fixture and fails the copy with an untested module
+            guardrail_refs:
+              - PY-TEST-002
+              - PY-CPLX-001
+              - PY-CPLX-002
+              - CI-035
+          - id: PDO-SCRIPTS-001-T3
+            status: open
+            title: Add the scheduled mode with pip-audit and the mutation score
+            instructions:
+              files:
+                - .github/workflows/python-scripts.yml
+                - fixtures/harness/cases.yml
+            verification:
+              - A scheduled call runs pip-audit on every listed lock and mutmut against mutation_score_min
+              - The caller harness passes the flat fixture and fails a floor above its score
+            guardrail_refs:
+              - PY-TEST-005
+              - PY-SEC-004
+              - CI-029
       - id: PDO-REFGUARD-001
         status: done
         title: Accept only a commit or a tag as devops_ref in jobs that hold secrets
@@ -1987,3 +2020,36 @@ milestones:
               - uv run pytest tests/test_devops_ref_guard.py passes, and fails on the previous workflows
             guardrail_refs:
               - CI-034
+      - id: PDO-IMGGUARD-001
+        status: open
+        title: Block a Dependabot change to the image folder until it is built
+        decision: >-
+          In the context of the ci-python image, whose build needs secrets that a
+          Dependabot pull request does not get, facing a skipped build that the
+          required job counts as green, we decided to call common-image-guard
+          with the image folder and list it in the needs of the required job, to
+          achieve no image change merged without a build and a scan, accepting
+          that a maintainer moves such a change to a feature branch.
+        overview:
+          problem: >-
+            A Dependabot pull request that changes docker/ci-python skips the image
+            build and still passes required / aggregate.
+          goal: >-
+            The required job fails for such a pull request and names the way to
+            build it.
+        acceptance_criteria:
+          - An image-guard job calls common-image-guard with image_paths docker/, and the required job needs it
+          - The commondevops pin is the release that has common-image-guard
+        guardrail_refs:
+          - CI-032
+          - DOCKER-BUILD-006
+        tasks:
+          - id: PDO-IMGGUARD-001-T1
+            status: open
+            title: Pin commondevops v6.30.0 and call common-image-guard
+            instructions:
+              files:
+                - .github/workflows/devops-ci.yml
+            verification:
+              - check_workflow_jobs passes
+              - The local CI passes

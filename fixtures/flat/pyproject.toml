@@ -1,0 +1,42 @@
+# A caller of python-scripts.yml: flat scripts with their tests beside them, and
+# no package, so there is no [project].
+
+[tool.ruff]
+line-length = 100
+src = ["scripts"]
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["D", "E4", "E7", "E9", "F", "I", "UP"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.mypy]
+strict = true
+files = ["scripts"]
+mypy_path = ["scripts"]
+explicit_package_bases = true
+
+[tool.pytest.ini_options]
+testpaths = ["scripts"]
+pythonpath = ["scripts"]
+
+[tool.coverage.run]
+branch = true
+source = ["scripts"]
+omit = ["scripts/test_*.py"]
+
+[tool.coverage.report]
+exclude_also = ['if __name__ == "__main__":']
+
+[tool.pydoclint]
+style = "google"
+arg-type-hints-in-docstring = false
+check-return-types = false
+
+# The scripts and tests import only what requirements.in lists. The gate tools in
+# tools.in are development dependencies.
+[tool.deptry]
+requirements_files = ["requirements.in"]
+requirements_files_dev = ["tools.in"]
