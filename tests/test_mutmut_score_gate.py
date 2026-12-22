@@ -66,3 +66,78 @@ def test_gate_min_score_out_of_range(
     assert msg.main() == 1
     err = capsys.readouterr().err
     assert 'between 0 and 100' in err
+
+
+def _stats(tmp_path: Path, killed: int, survived: int) -> Path:
+    p = tmp_path / 'stats.json'
+    p.write_text(json.dumps({'killed': killed, 'survived': survived}), encoding='utf-8')
+    return p
+
+
+def _profile(tmp_path: Path, body: str) -> Path:
+    p = tmp_path / 'profile.thresholds.yml'
+    p.write_text(body, encoding='utf-8')
+    return p
+
+
+def test_gate_reads_floor_from_profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Without MUTMUT_MIN_SCORE the caller profile sets the floor (PDO-MUT-001)."""
+    monkeypatch.setenv('MUTMUT_CICD_STATS', str(_stats(tmp_path, 85, 15)))
+    monkeypatch.setenv('MUTMUT_PROFILE', str(_profile(tmp_path, 'mutation_score_min: 90  # PY-TEST-005\n')))
+    monkeypatch.delenv('MUTMUT_MIN_SCORE', raising=False)
+    assert msg.main() == 1
+
+
+def test_gate_passes_at_profile_floor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A score equal to the profile floor passes."""
+    monkeypatch.setenv('MUTMUT_CICD_STATS', str(_stats(tmp_path, 70, 30)))
+    monkeypatch.setenv('MUTMUT_PROFILE', str(_profile(tmp_path, 'mutation_score_min: 70\n')))
+    monkeypatch.delenv('MUTMUT_MIN_SCORE', raising=False)
+    assert msg.main() == 0
+
+
+def test_gate_missing_profile_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A missing profile file fails, even with a stricter override."""
+    monkeypatch.setenv('MUTMUT_CICD_STATS', str(_stats(tmp_path, 99, 1)))
+    monkeypatch.setenv('MUTMUT_PROFILE', str(tmp_path / 'absent.yml'))
+    monkeypatch.setenv('MUTMUT_MIN_SCORE', '90')
+    assert msg.main() == 1
+    assert 'absent.yml' in capsys.readouterr().err
+
+
+def test_gate_profile_without_key_fails_closed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A profile without mutation_score_min fails closed."""
+    monkeypatch.setenv('MUTMUT_CICD_STATS', str(_stats(tmp_path, 99, 1)))
+    monkeypatch.setenv('MUTMUT_PROFILE', str(_profile(tmp_path, 'statement_coverage: 95\nmutation_score_min:\n')))
+    monkeypatch.delenv('MUTMUT_MIN_SCORE', raising=False)
+    assert msg.main() == 1
+    assert 'mutation_score_min' in capsys.readouterr().err
+
+
+def test_gate_override_cannot_lower_profile(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """MUTMUT_MIN_SCORE below the profile floor fails: it would lower a gate."""
+    monkeypatch.setenv('MUTMUT_CICD_STATS', str(_stats(tmp_path, 99, 1)))
+    monkeypatch.setenv('MUTMUT_PROFILE', str(_profile(tmp_path, 'mutation_score_min: 70\n')))
+    monkeypatch.setenv('MUTMUT_MIN_SCORE', '60')
+    assert msg.main() == 1
+    assert 'below the profile floor' in capsys.readouterr().err
+
+
+def test_gate_stricter_override_applies(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A stricter MUTMUT_MIN_SCORE replaces the profile floor."""
+    monkeypatch.setenv('MUTMUT_CICD_STATS', str(_stats(tmp_path, 80, 20)))
+    monkeypatch.setenv('MUTMUT_PROFILE', str(_profile(tmp_path, 'mutation_score_min: 70\n')))
+    monkeypatch.setenv('MUTMUT_MIN_SCORE', '85')
+    assert msg.main() == 1

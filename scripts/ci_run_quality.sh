@@ -151,10 +151,19 @@ if [[ "${want_static}" == "1" ]]; then
     # Pylint (JSON + score line for quality_gates)
     echo "quality: pylint"
     if command -v pylint >/dev/null 2>&1; then
+        # src/ and tests/ go on PYTHONPATH, as pytest puts them on sys.path, so
+        # `import conftest` in a test is not an import-error that inflates the
+        # issues-per-KLoC gate (PDO-LINT-001). An inherited PYTHONPATH is kept.
+        pylint_pythonpath="${PYTHONPATH:-}"
+        for _dir in tests src; do
+            if [[ -d "$_dir" ]]; then
+                pylint_pythonpath="${_dir}${pylint_pythonpath:+:${pylint_pythonpath}}"
+            fi
+        done
         # --ignore matches a directory name anywhere. Top-level scripts/ is a
         # path regex so a package named scripts is still scanned.
-        pylint . --ignore=".devops,build,.gradle,.venv,.github" --ignore-paths="$IGNORE_PATHS" --output-format=json --exit-zero >"$OUT/pylint.json" 2>"$OUT/pylint.stderr" || true
-        pylint . --ignore=".devops,build,.gradle,.venv,.github" --ignore-paths="$IGNORE_PATHS" --exit-zero 2>&1 | tee "$OUT/pylint_full.txt" >/dev/null || true
+        PYTHONPATH="${pylint_pythonpath}" pylint . --ignore=".devops,build,.gradle,.venv,.github" --ignore-paths="$IGNORE_PATHS" --output-format=json --exit-zero >"$OUT/pylint.json" 2>"$OUT/pylint.stderr" || true
+        PYTHONPATH="${pylint_pythonpath}" pylint . --ignore=".devops,build,.gradle,.venv,.github" --ignore-paths="$IGNORE_PATHS" --exit-zero 2>&1 | tee "$OUT/pylint_full.txt" >/dev/null || true
         if grep -oE 'rated at [0-9.]+/10' "$OUT/pylint_full.txt" | tail -1 >"$OUT/pylint_score.txt" 2>/dev/null; then
             :
         else

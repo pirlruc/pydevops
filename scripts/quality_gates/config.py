@@ -202,6 +202,15 @@ def load_org_python_floors() -> dict[str, float]:
 
 
 def _build_strictness() -> dict[str, Thresholds]:
+    """Build the Low, Medium, and High tiers.
+
+    The org Python profile sets coverage, complexity, maintainability, and
+    docstring floors, and ``apply_consumer_floors`` reads them from the caller,
+    so a recorded deviation there still applies. The profile has no key for
+    Any density or for high vulnerabilities, so the tier stays the source of
+    ``mypy_any_per_kloc_lt`` and ``vuln_high_max`` (PDO-CAP-001). They move to
+    the caller profile once the org profile defines them.
+    """
     org = load_org_python_floors()
     high = _tier(dict(
         coverage_line_min=org['statement_coverage'],

@@ -657,6 +657,10 @@ def test_mutmut_gate_messages(
     stats = tmp_path / 'stats.json'
     stats.write_text('{"killed": 85, "survived": 15}', encoding='utf-8')
     monkeypatch.setenv('MUTMUT_CICD_STATS', str(stats))
+    # A floor of 0 lets every boundary below run through MUTMUT_MIN_SCORE.
+    profile = tmp_path / 'profile.thresholds.yml'
+    profile.write_text('mutation_score_min: 0\n', encoding='utf-8')
+    monkeypatch.setenv('MUTMUT_PROFILE', str(profile))
     monkeypatch.setenv('MUTMUT_MIN_SCORE', '85')
     seen = _track_read(monkeypatch)
     assert mutmut_main() == 0

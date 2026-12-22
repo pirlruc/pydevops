@@ -352,6 +352,7 @@ jobs:
           workspace: ${{ github.workspace }}
           quality-output-dir: ${{ env.QUALITY_OUTPUT_DIR }}
           devops-checkout-path: ${{ github.workspace }}/.devops
+          working-directory: ${{ inputs.working_directory }}
       - name: Install uv and Python for quality gate CLI
         uses: ./.devops/.github/actions/setup-uv-python
         with:
