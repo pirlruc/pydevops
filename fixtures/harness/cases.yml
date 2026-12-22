@@ -63,3 +63,8 @@ cases:
     pass: {working_directory: quality, profile: mutation-pass.thresholds.yml, devops_repository: pirlruc/pydevops, concurrency_suffix: pass}
     # A floor above the score fails the gate (PY-TEST-005).
     fail: {working_directory: quality, profile: mutation-fail.thresholds.yml, devops_repository: pirlruc/pydevops, concurrency_suffix: fail}
+  python-package:
+    github_only: [pass, fail]
+    pass: {working_directory: quality, build_constraints: build-constraints.txt, expected_version: 0.1.0, devops_repository: pirlruc/pydevops, concurrency_suffix: pass}
+    # A version that differs from the package fails (CI-035).
+    fail: {working_directory: quality, build_constraints: build-constraints.txt, expected_version: 9.9.9, devops_repository: pirlruc/pydevops, concurrency_suffix: fail}

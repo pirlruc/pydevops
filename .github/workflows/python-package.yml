@@ -1,0 +1,249 @@
+# Build and check a Python package (PDO-PKGBUILD-001). The job builds the wheel
+# and the source archive from a hash-locked build backend, checks the metadata
+# and the version, installs the wheel in a clean environment, imports it, and
+# uploads one artifact. It needs contents: read only. The caller keeps the job
+# with id-token: write that uploads to PyPI, and that job needs this call.
+name: Python Package (Reusable)
+on:
+  workflow_call:
+    inputs:
+      devops_repository:
+        description: >-
+          DevOps owner/name. Required for callers other than pirlruc/pydevops.
+          Must match the uses pin (CI-034).
+        type: string
+        default: ''
+      devops_ref:
+        description: >-
+          DevOps git ref. Required for callers other than pirlruc/pydevops.
+          Must match the uses pin (CI-034). Prefer a commit SHA.
+        type: string
+        default: ''
+      working_directory:
+        description: Project directory with pyproject.toml
+        type: string
+        default: .
+      python_version:
+        description: Python version for the build and the clean environment
+        type: string
+        default: '3.13'
+      expected_version:
+        description: >-
+          Version the package must have, without a leading v. On a tag, empty
+          means the tag name without a leading v. On another ref, empty skips
+          the comparison and the step summary says so.
+        type: string
+        default: ''
+      import_name:
+        description: >-
+          Module to import from the installed wheel. Empty uses the top-level
+          module in the wheel.
+        type: string
+        default: ''
+      build_constraints:
+        description: >-
+          Hash-locked requirements file for the build backend, relative to
+          working_directory. The build runs with --require-hashes (CI-039). A
+          missing file fails.
+        type: string
+        required: true
+      runtime_requirements:
+        description: >-
+          Hash-locked requirements file for the package's runtime dependencies,
+          relative to working_directory. The clean environment installs it with
+          --require-hashes, then the wheel without dependencies (CI-039). Empty
+          installs the wheel alone, so a package that needs its dependencies
+          to import fails.
+        type: string
+        default: ''
+      concurrency_suffix:
+        description: Distinguishes two calls in one caller run for the same directory
+        type: string
+        default: ''
+    outputs:
+      artifact_name:
+        description: Name of the uploaded artifact
+        value: ${{ jobs.build.outputs.artifact_name }}
+      version:
+        description: Version of the built package
+        value: ${{ jobs.build.outputs.version }}
+      wheel:
+        description: File name of the wheel in the artifact
+        value: ${{ jobs.build.outputs.wheel }}
+      sdist:
+        description: File name of the source archive in the artifact
+        value: ${{ jobs.build.outputs.sdist }}
+    secrets:
+      checkout_token:
+        description: Token for a private DevOps checkout. github.token otherwise.
+        required: false
+
+concurrency:
+  group: python-package-${{ github.workflow }}-${{ github.ref }}-${{ inputs.working_directory }}-${{ inputs.concurrency_suffix }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build and check the package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      artifact_name: ${{ steps.names.outputs.artifact }}
+      version: ${{ steps.check.outputs.version }}
+      wheel: ${{ steps.check.outputs.wheel }}
+      sdist: ${{ steps.check.outputs.sdist }}
+    steps:
+      - name: Harden runner with audited egress
+        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        with:
+          egress-policy: audit
+      - name: Resolve the DevOps checkout
+        id: coords
+        env:
+          INPUT_DEVOPS_REPO: ${{ inputs.devops_repository }}
+          INPUT_DEVOPS_REF: ${{ inputs.devops_ref }}
+        run: |
+          set -euo pipefail
+          repo="${INPUT_DEVOPS_REPO:-}"
+          ref="${INPUT_DEVOPS_REF:-}"
+          # github.workflow_ref is the caller workflow, not this file (CI-034).
+          if [ -z "${repo}" ] || [ -z "${ref}" ]; then
+            if [ "${GITHUB_REPOSITORY}" = "pirlruc/pydevops" ]; then
+              repo="${repo:-${GITHUB_REPOSITORY}}"
+              ref="${ref:-${GITHUB_SHA}}"
+            else
+              echo "::error::CI-034: pass devops_repository and devops_ref matching the uses pin"
+              exit 1
+            fi
+          fi
+          echo "repository=${repo}" >> "${GITHUB_OUTPUT}"
+          echo "ref=${ref}" >> "${GITHUB_OUTPUT}"
+      - name: Check out the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out DevOps
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ steps.coords.outputs.repository }}
+          ref: ${{ steps.coords.outputs.ref }}
+          token: ${{ secrets.checkout_token || github.token }}
+          path: .devops
+          persist-credentials: false
+      - name: Read the pinned uv version
+        id: uv_version
+        run: bash .devops/.github/dependencies/emit-uv-version.sh
+      - name: Install uv
+        uses: astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57 # v8.0.0
+        with:
+          version: ${{ steps.uv_version.outputs.version }}
+      - name: Install Python
+        env:
+          PYTHON_VERSION: ${{ inputs.python_version }}
+        run: uv python install "${PYTHON_VERSION}"
+      - name: Resolve the expected version
+        id: expected
+        env:
+          INPUT_EXPECTED: ${{ inputs.expected_version }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          expected="${INPUT_EXPECTED}"
+          if [ -z "${expected}" ] && [ "${REF_TYPE}" = "tag" ]; then
+            expected="${REF_NAME#v}"
+          fi
+          if [ -z "${expected}" ]; then
+            echo "The version comparison was skipped: no expected_version and the ref is not a tag." >> "${GITHUB_STEP_SUMMARY}"
+          fi
+          echo "version=${expected}" >> "${GITHUB_OUTPUT}"
+      - name: Build the wheel and the source archive
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          BUILD_CONSTRAINTS: ${{ inputs.build_constraints }}
+          PYTHON_VERSION: ${{ inputs.python_version }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "${BUILD_CONSTRAINTS}" ]; then
+            echo "::error::build_constraints file not found: ${BUILD_CONSTRAINTS} (relative to working_directory)"
+            exit 1
+          fi
+          uv build --python "${PYTHON_VERSION}" --out-dir "${RUNNER_TEMP}/dist" \
+            --build-constraint "${BUILD_CONSTRAINTS}" --require-hashes
+      - name: Check the files, the metadata and the version
+        id: check
+        env:
+          EXPECTED: ${{ steps.expected.outputs.version }}
+          IMPORT_NAME: ${{ inputs.import_name }}
+        run: |
+          set -euo pipefail
+          args=(--dist "${RUNNER_TEMP}/dist")
+          if [ -n "${EXPECTED}" ]; then
+            args+=(--expected "${EXPECTED}")
+          fi
+          if [ -n "${IMPORT_NAME}" ]; then
+            args+=(--import-name "${IMPORT_NAME}")
+          fi
+          uv run --locked --directory .devops --only-group package \
+            python -m scripts.package_check "${args[@]}"
+      # Nothing installs from the index without a hash (CI-039): the runtime
+      # dependencies come from a hash-locked file, and the wheel installs alone.
+      - name: Install the wheel in a clean environment and import it
+        env:
+          PYTHON_VERSION: ${{ inputs.python_version }}
+          WHEEL: ${{ steps.check.outputs.wheel }}
+          IMPORT_NAME: ${{ inputs.import_name || steps.check.outputs.import_name }}
+          APP_DIR: ${{ inputs.working_directory }}
+          RUNTIME_REQUIREMENTS: ${{ inputs.runtime_requirements }}
+        run: |
+          set -euo pipefail
+          if [ -z "${IMPORT_NAME}" ]; then
+            echo "::error::No module to import: pass import_name"
+            exit 1
+          fi
+          clean="${RUNNER_TEMP}/clean/bin/python"
+          uv venv "${RUNNER_TEMP}/clean" --python "${PYTHON_VERSION}"
+          if [ -n "${RUNTIME_REQUIREMENTS}" ]; then
+            lock="${GITHUB_WORKSPACE}/${APP_DIR}/${RUNTIME_REQUIREMENTS}"
+            if [ ! -f "${lock}" ]; then
+              echo "::error::runtime_requirements file not found: ${RUNTIME_REQUIREMENTS} (relative to working_directory)"
+              exit 1
+            fi
+            uv pip install --python "${clean}" --require-hashes -r "${lock}"
+          fi
+          uv pip install --python "${clean}" --no-deps "${RUNNER_TEMP}/dist/${WHEEL}"
+          cd "${RUNNER_TEMP}"
+          if ! "${clean}" -I -c 'import importlib, sys; importlib.import_module(sys.argv[1])' "${IMPORT_NAME}"; then
+            echo "::error::Importing ${IMPORT_NAME} failed. A package with runtime dependencies passes runtime_requirements."
+            exit 1
+          fi
+      - name: Write the checksums
+        env:
+          WHEEL: ${{ steps.check.outputs.wheel }}
+          SDIST: ${{ steps.check.outputs.sdist }}
+        run: |
+          set -euo pipefail
+          cd "${RUNNER_TEMP}/dist"
+          for f in "${WHEEL}" "${SDIST}"; do
+            sha256sum -- "${f}" > "${f}.sha256"
+          done
+      # A suffix can hold a slash, which an artifact name cannot (CI-058).
+      - name: Name the artifact
+        id: names
+        env:
+          SUFFIX: ${{ inputs.concurrency_suffix }}
+        run: |
+          set -euo pipefail
+          clean="$(printf '%s' "${SUFFIX}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "artifact=python-package-dist${clean:+-${clean}}" >> "${GITHUB_OUTPUT}"
+      - name: Upload the distribution
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: ${{ steps.names.outputs.artifact }}
+          path: ${{ runner.temp }}/dist
+          retention-days: 7
+          if-no-files-found: error

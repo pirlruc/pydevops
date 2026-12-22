@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- `python-package.yml`: builds the wheel and the source archive with a hash-locked build backend, checks the metadata and the version, installs the wheel in a clean environment and imports it, and uploads one artifact. Runtime dependencies install only from a hash-locked `runtime_requirements` file (CI-039). It needs `contents: read`; the PyPI upload stays in the caller (CI-035, CI-052, PDO-PKGBUILD-001).
+
 ## [3.14.1] - 2026-12-22
 
 ### Changed
