@@ -91,6 +91,8 @@ jobs:
           egress-policy: audit
       - name: Resolve the DevOps checkout
         id: coords
+        # Runs before the checkout, so the caller's working_directory does not exist yet.
+        working-directory: ${{ github.workspace }}
         env:
           INPUT_DEVOPS_REPO: ${{ inputs.devops_repository }}
           INPUT_DEVOPS_REF: ${{ inputs.devops_ref }}

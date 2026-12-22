@@ -1900,6 +1900,47 @@ milestones:
             verification:
               - uv run pytest tests/test_gate_aggregate.py passes, and fails on the old script
 
+      - id: PDO-JSCPDBUMP-001
+        status: open
+        title: Move jscpd off 5.3.2 while the Dependabot npm job cannot open its pull request
+        decision: >-
+          In the context of the jscpd pins in .github/dependencies/jscpd and
+          the ci-python image, facing a Dependabot npm job that fails with HTTP
+          400 "invalid or unauthorized changes" when it commits the update, we
+          decided to bump both pins by hand together, at a version past the
+          cooldown, with an image release, and to report the updater failure,
+          to achieve a current jscpd and a green Dependabot run, accepting a
+          manual bump until the updater works.
+        overview:
+          problem: >-
+            The npm job for /.github/dependencies/jscpd fails on every run
+            since at least 2026-12-22 (5.3.2 to 5.4.3). The diff is a normal
+            package.json and lockfile change; the job fails when it commits.
+            The same 400 stopped the 5.2.0 to 5.3.2 update, which was bumped by
+            hand. docker/ci-python/package.json pins the same version.
+          goal: >-
+            Both pins move together, the image is republished with digests
+            written back (CI-062), and the Dependabot job is green or the cause
+            is reported upstream.
+        acceptance_criteria:
+          - .github/dependencies/jscpd and docker/ci-python pin the same jscpd version, older than the 7-day cooldown
+          - The image is released and its digests are written back
+          - The next Dependabot npm run for jscpd succeeds, or the failure is reported to GitHub with the run id
+        guardrail_refs:
+          - SC-DEP-001
+          - CI-062
+        tasks:
+          - id: PDO-JSCPDBUMP-001-T1
+            status: open
+            title: Bump jscpd in both pins and release the image
+            instructions:
+              files:
+                - .github/dependencies/jscpd/package.json
+                - .github/dependencies/jscpd/package-lock.json
+                - docker/ci-python/package.json
+            verification:
+              - sh scripts/check-ci-local.sh and scripts/check-container-local.sh pass; the image structure test reads the new jscpd version
+
   - name: Wave 6
     epics:
       - id: PDO-WAVE6-001
