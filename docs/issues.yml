@@ -1905,11 +1905,13 @@ milestones:
           In the context of repositories whose Python is a folder of scripts
           with no package, facing a gates script, a monthly advisory job, and
           a mutation job copied into each of them, we decided to propose a
-          flat-script mode for python-quality.yml that reads the caller's
-          hash-locked tool requirements and measures coverage per module,
-          with an optional scheduled advisory and mutation job, to achieve
-          one pinned implementation of those gates, accepting a second
-          layout in the reusable workflow.
+          separate reusable workflow, python-scripts.yml, that reads the
+          caller's hash-locked tool requirements and measures coverage per
+          module, with a scheduled mode for the advisory audit and the
+          mutation score, to achieve one pinned implementation of those
+          gates, accepting a second Python quality workflow beside
+          python-quality.yml, whose tools come from the image and the uv
+          project instead.
         overview:
           problem: >-
             guardrails, methodologies, and github-scaffold each carry a
@@ -1939,10 +1941,10 @@ milestones:
         tasks:
           - id: PDO-SCRIPTS-001-T1
             status: open
-            title: Design the flat-script inputs of python-quality.yml
+            title: Design the inputs of python-scripts.yml
             instructions:
               files:
-                - .github/workflows/python-quality.yml
+                - .github/workflows/python-scripts.yml
                 - README.md
             verification:
               - The design names each input and the copied file it replaces in the three documentation repositories
