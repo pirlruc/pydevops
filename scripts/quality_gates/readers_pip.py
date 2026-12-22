@@ -40,7 +40,7 @@ def pip_row_vulnerabilities(row: Any) -> list[Any]:
     return []
 
 
-def bump_pip_severity(v: dict, highs: int, mediums: int) -> tuple[int, int]:
+def bump_pip_severity(v: dict[str, Any], highs: int, mediums: int) -> tuple[int, int]:
     """Increment high/medium counts for one pip-audit vulnerability object."""
     id_ = str(v.get('id', ''))
     desc = str(v.get('description', '')).lower()

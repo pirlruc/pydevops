@@ -103,7 +103,7 @@ def _complexity(
     strictness: str,
     rows: list[dict[str, Any]],
     failures: list[str],
-) -> tuple[int, int]:
+) -> tuple[float, float]:
     """Complexity and duplication rows. Returns cloc sloc and comment counts."""
     _extend(rows, failures, gate_cyclomatic(radon_cc_max(root), thresholds, strictness))
     _extend(rows, failures, gate_cyclomatic_avg(radon_cc_avg(root), thresholds, strictness))
@@ -124,8 +124,8 @@ def _docs_and_security(
     thresholds: Thresholds,
     strictness: str,
     scripts_only: bool,
-    sloc: int,
-    comment_lines: int,
+    sloc: float,
+    comment_lines: float,
     rows: list[dict[str, Any]],
     failures: list[str],
 ) -> None:

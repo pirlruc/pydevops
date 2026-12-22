@@ -63,7 +63,7 @@ def fake_twine(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
         calls.append(cmd)
         return subprocess.CompletedProcess(cmd, 0, '', '')
 
-    monkeypatch.setattr(pc.subprocess, 'run', run)
+    monkeypatch.setattr(subprocess, 'run', run)
     return calls
 
 
@@ -238,7 +238,7 @@ def test_twine_failure(
     def run(cmd: list[str], **_: object) -> subprocess.CompletedProcess[str]:
         return subprocess.CompletedProcess(cmd, 1, 'bad readme', '')
 
-    monkeypatch.setattr(pc.subprocess, 'run', run)
+    monkeypatch.setattr(subprocess, 'run', run)
     assert pc.main(['--dist', str(dist)]) == 1
     assert 'bad readme' in capsys.readouterr().err
 

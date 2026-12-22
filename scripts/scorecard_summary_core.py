@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from scripts.scorecard_scores import _checks, _needs_action, _overall_score
 from scripts.scorecard_table import checks_table_block, fmt_score
 
 
-def render_markdown(data: dict, reason_max: int = 100) -> str:
+def render_markdown(data: dict[str, Any], reason_max: int = 100) -> str:
     """Build Markdown table and verdict from Scorecard JSON or SARIF-derived payload."""
     checks = _checks(data)
     checks.sort(key=lambda c: str(c.get('name', '')))

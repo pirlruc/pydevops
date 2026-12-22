@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from scripts.github_actions_pins import _apply_file, _load_pins, _run_apply, _yaml_files
-from scripts.github_actions_pins_drift import _check_file, _run_check, _uses_spec_drift
+from scripts.github_actions_pins_drift import PinEntry, _check_file, _run_check, _uses_spec_drift
 
 
 def test_uses_spec_drift_skips_local() -> None:
@@ -16,7 +16,7 @@ def test_uses_spec_drift_skips_local() -> None:
 
 
 def test_uses_spec_drift_detects_mismatch(tmp_path: Path) -> None:
-    pins = {'actions/checkout': 'v6'}
+    pins: dict[str, str | PinEntry] = {'actions/checkout': 'v6'}
     msg = _uses_spec_drift(tmp_path / 'a.yml', 'actions/checkout@v5 # old', pins)
     assert msg is not None
     assert 'v5' in msg
@@ -26,7 +26,7 @@ def test_uses_spec_drift_detects_mismatch(tmp_path: Path) -> None:
 def test_check_file_reports_drift(tmp_path: Path) -> None:
     wf = tmp_path / 'x.yml'
     wf.write_text('jobs:\n  j:\n    steps:\n      - uses: actions/checkout@v1\n', encoding='utf-8')
-    pins = {'actions/checkout': 'v6'}
+    pins: dict[str, str | PinEntry] = {'actions/checkout': 'v6'}
     errs = _check_file(wf, pins)
     assert len(errs) == 1
 

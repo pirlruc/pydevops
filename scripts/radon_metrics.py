@@ -58,7 +58,7 @@ def cc_avg(data: dict[str, Any]) -> float | None:
     return _mean(all_cc_values(data))
 
 
-def mi_from_dict_entry(v: dict) -> float | None:
+def mi_from_dict_entry(v: dict[str, Any]) -> float | None:
     """``mi`` field from a Radon MI object node."""
     return parse_float_or_none(str(v['mi'])) if 'mi' in v else None
 

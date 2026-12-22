@@ -10,7 +10,8 @@ import pytest
 from scripts.quality_gates.gates_hygiene import gate_vulture_deptry
 
 
-def _reports(root: Path, deptry: object = (), vulture: str = '', vulture_exit: str = '0') -> None:
+def _reports(root: Path, deptry: object = (), vulture: str | None = '', vulture_exit: str | None = '0'
+) -> None:
     root.mkdir(exist_ok=True)
     if deptry is not None:
         (root / 'deptry.json').write_text(json.dumps(list(deptry) if isinstance(deptry, tuple) else deptry), encoding='utf-8')

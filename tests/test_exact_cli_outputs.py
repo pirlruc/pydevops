@@ -7,6 +7,7 @@ import sys
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -72,7 +73,7 @@ def _track_env(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, object]]:
 
     def _get(key: str, default: object = None) -> object:
         seen.append((key, default))
-        return original(key, default)  # type: ignore[arg-type]
+        return original(key, default)
 
     monkeypatch.setattr(os.environ, 'get', _get)
     return seen
@@ -251,7 +252,7 @@ def test_sarif_payload_and_parse_input_exact(
         ({'invocations': [{'workingDirectory': {'uri': ' wd '}}]}, 'wd'),
     ],
 )
-def test_repo_uri_keys(run: dict, expected: str) -> None:
+def test_repo_uri_keys(run: dict[str, Any], expected: str) -> None:
     """Each documented SARIF repository key is read, and surrounding space is stripped."""
     assert repo_uri_from_sarif_run(run) == expected
 

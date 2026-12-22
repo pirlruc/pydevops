@@ -42,6 +42,7 @@ quality-tools = [
 scripts = [
     "packaging==26.4",
     "radon>=6.0,<7",
+    "types-pyyaml==6.0.12.20261215",
 ]
 
 [project]
@@ -98,9 +99,10 @@ verbose = 1
 
 [tool.mypy]
 files = ["scripts", "src/devops_quality", "tests"]
-exclude = "(lint-doc-links|validate-yaml)\\.py$"
+exclude = "(lint-doc-links|validate-yaml|check_suppressions|suppression_[a-z]+)\\.py$"
 mypy_path = "src"
 python_version = "3.13"
+strict = true
 warn_unused_configs = true
 
 [tool.pylint.design]
