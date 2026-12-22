@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-12-22
+
 ### Changed: stricter, can turn a caller red
 
 - `python-quality.yml`, `python-mutation.yml` and `python-package.yml` accept `devops_ref` only as a full commit SHA or a release tag such as `3.15.0`. A branch name fails the job, because these jobs hold secrets (CI-034, PDO-REFGUARD-001).

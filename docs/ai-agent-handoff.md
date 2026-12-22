@@ -7,7 +7,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 
 | Item | Value |
 |------|-------|
-| Branch | `main`. Latest release **3.15.0**. The repo is public. |
+| Branch | `main`. Latest release **3.16.0**. The repo is public. |
 | `docs/guardrails` | tag **1.23.0** → `dbf920f7bdf22f763221895a05be995aa1bb6bc5` |
 | `.github/scaffold` | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
 | commondevops caller pin | v6.29.0 `a67a2a71f9af7da3cea06e3ed1aed2aa25925a44`, one pin in every workflow (CI-034) |
@@ -86,6 +86,7 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 
 ## Known pitfalls
 
+- `python-quality`, `python-mutation` and `python-package` share one `# >>> devops_ref guard` block. Edit all three copies together: `tests/test_devops_ref_guard.py` fails when they differ (CI-034, PDO-REFGUARD-001).
 - The Thursday library rescan of ci-python 3.10.0 fails on fixable findings (certifi GHSA-6q48-6c7w-9gw2, msgpack, setuptools, urllib3, containerd). The posture jobs stay non-blocking. The image has to be rebuilt. Do not ignore those CVEs to make the schedule green.
 - A test job that sets `test_compose_file` publishes ports on the runner and adds `host.docker.internal:host-gateway`. `ci-python` has no Docker CLI, so the job installs Compose `2.32.4` (`ed1917fb54db184192ea9d0717bcd59e3662ea79db48bff36d3475516c480a6b`) and uses the mounted socket. `--network host` is rejected on the runner network.
 - Pytest uses `.venv/bin/pytest` when the caller synced a workspace. The image's pytest does not see that install. Bandit skips `.venv` and `.github/scaffold`; those trees are not the caller's code. Radon, pylint, and ruff skip the top-level `scripts` directory. A package named `scripts` is scanned. `generated_paths` is the input for generated trees. The High line-precision ceiling is 25% because mypy counts PEP 695 type variables as imprecise lines. Any expressions stay on the any-exprs gate.
@@ -137,7 +138,7 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 0. PDO-TOOLS-001-T5: a `type_checker` input (mypy or basedpyright, never both, PY-RUN-005). basedpyright has no numeric type-coverage or line-precision report, so the High tier for basedpyright needs a decision first: replace those two rows with a strict-settings gate, require mypy at High, or leave basedpyright out. basedpyright installs from its own uv group, so the image does not change.
 1. PDO-SCRIPTS-001 goes into a separate `python-scripts.yml` (a `gates` and a `scheduled` mode, tools from the caller's hash lock, per-module coverage), in two pull requests. A mode of `python-quality.yml` would mix two tool sources.
 2. The ci-python structure test has no vulture command test. Add it with the next change under `docker/ci-python/`, which republishes the image.
-3. Callers move to **3.15.0**. Do not cut a second GitHub Release for the digest write-back. Do not move `3.2.3` through `3.3.0`.
+3. Callers move to **3.16.0** (PYDEVOPS-001 is filed in the twelve callers and names 3.15.0; 3.16.0 only adds the devops_ref guard). `devops_ref` must be a full SHA or an `X.Y.Z` tag. Do not cut a second GitHub Release for the digest write-back. Do not move `3.2.3` through `3.3.0`.
 4. braces `GHSA-vfj7-8cjw-p6xm` is ignored through 2027-01-31. There is no
    upstream fix in jscpd 4.0.5 / braces 3.0.3.
 5. Add `SCORECARD_TOKEN` (classic PAT, `repo` scope) to enable blocking private Scorecard.
@@ -160,6 +161,7 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
 
 ## Recent history
 
+- 2026-12-22: **3.16.0** accepts `devops_ref` only as a full commit SHA or a release tag in the three reusables that hold secrets (CI-034, PDO-REFGUARD-001). No image publish.
 - 2026-12-22: **3.15.0** adds `python-package.yml`: hash-locked build backend (`build_constraints` required), `scripts/package_check.py` (one wheel and one sdist, `twine check --strict`, versions), a clean-venv install without unhashed dependencies (`runtime_requirements`), and one artifact. Harness cases pass and fail as expected.
 - 2026-12-22: **3.14.1** writes back the ci-python 3.14.0 digests and moves `common-supply-chain` to the ci-supply-chain digest of commondevops v6.29.0.
 - 2026-12-22: **3.14.0**: mutation floor from the caller profile (PDO-MUT-001), root Gitleaks settings (PDO-SECRETS-001), pylint test paths (PDO-LINT-001), `vulture_deptry_gate` and `hypothesis_profile` inputs, `python-mutation.yml`, and the scheduled mutmut job repaired (mutmut 3.10.0 in the `mutation` group of `uv.lock`). Local CI runs the Radon caps of the scripts job.
@@ -234,4 +236,4 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
 
 *Last updated: 2026-11-07 — Scorecard Code-Review, Fuzzing, and CII-Best-Practices stay open. See docs/scorecard-open-checks.md.*
 
-*Last updated: 2026-12-22 — 3.15.0 `python-package.yml`; next: T5 decision, then PDO-SCRIPTS-001 as `python-scripts.yml`.*
+*Last updated: 2026-12-22 — 3.16.0 devops_ref guard; next: T5 decision, then PDO-SCRIPTS-001 as `python-scripts.yml`.*
