@@ -30,7 +30,7 @@ for lock in .github/dependencies/dast-python/requirements.txt .github/dependenci
 done
 rm -rf "${venv}"
 
-echo "==> scripts package (pytest, pylint, interrogate)"
+echo "==> scripts package (pytest, coverage per module, ruff format, mypy, pylint, interrogate)"
 uv sync --quiet --locked
 cov="$(mktemp -d)"
 uv run pytest -q --cov-report=json:"${cov}/coverage.json"
@@ -42,6 +42,8 @@ uv run pytest -q --cov-report=json:"${cov}/coverage.json"
 uv run python -m scripts.coverage_modules "${cov}/coverage.json" \
     --profile scripts/python.profile.thresholds.yml --authored "${cov}/authored.txt"
 rm -rf "${cov}"
+uv run ruff format --check scripts src tests --exclude "$(paste -sd, scripts/vendored_modules.txt)"
+uv run mypy
 uv run pylint scripts
 FAIL_UNDER="$(PYTHONPATH=. uv run python -c 'from pathlib import Path; from scripts.org_thresholds import load_python_floors; print(int(load_python_floors(Path("."))["doc_coverage"]))')"
 uv run interrogate scripts --fail-under "${FAIL_UNDER}" --quiet

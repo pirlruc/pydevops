@@ -79,7 +79,9 @@ Keep `pyproject.toml`, `uv.lock`, `.pre-commit-config.yaml`,
 ```bash
 uv sync
 uv run pytest
-uv run mypy src scripts
+uv run mypy
+uv run ruff format --check scripts src tests --exclude "$(paste -sd, scripts/vendored_modules.txt)"
+uv run python -m scripts.radon_authored all
 sh scripts/check-ci-local.sh
 python3 scripts/github_actions_pins.py --check
 python3 .github/scaffold/scripts/issues-sync.py \
@@ -102,7 +104,7 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 - A src-layout caller sets `[tool.pylint.main] source-roots = ["src"]`. The workflow's pylint cannot import the package otherwise and scores it about 5/10. `fixtures/quality` shows the setting, and `[tool.bandit] exclude_dirs` for test asserts.
 - The scaffold sync vendors `check_suppressions.py` and six `suppression_*.py` modules into `scripts/`. They are omitted from coverage and mutation like the other vendored copies, and are tested in commondevops.
 - The harness cases are all `github_only`. Most calls pull the private ci-python and ci-lint images, so a push run uses containerdevops as the second repository (`--repository pirlruc/containerdevops`), which can read the package; commondevops cannot and gets "manifest unknown". The local runner leaves out every job with harden-runner, so `python-scripts` is checked locally by running `scripts/python_scripts_gates.sh` on `fixtures/flat`.
-- `scripts/radon_metrics.py` cannot be the first module imported from `scripts`: it imports `scripts.quality_gates`, which imports it back. `scripts_floors.py` reads radon JSON itself.
+- `scripts/radon_metrics.py` cannot be the first module imported from `scripts`: it imports `scripts.quality_gates`, which imports it back. `scripts_floors.py` reads radon JSON itself. `scripts/radon_authored.py` imports `org_thresholds` only, so it runs as `python -m scripts.radon_authored`.
 - CI-024: Scorecard, PyPI publish, secrets-sast, and PR comment jobs skip
   `dependabot[bot]`. Token-free `pins` still runs.
 - The local runner leaves out the `smoke` and `scripts-smoke` jobs (they need other jobs), so a change to a quality gate reaches the fixture calls only on GitHub. Run the gate on `fixtures/quality` by hand first. A fixture without its own `[tool.ruff]` inherits the pydevops root settings (single quotes); every fixture carries its own, as a caller root does.
@@ -121,7 +123,8 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
   rejects an inline ignore without a deviation.
 - Maintainer CI is **push + pull_request + workflow_dispatch** on `devops-ci.yml`
   and Thursday cron on `devops-scheduled.yml` (PDO-WF-001).
-- Self-CI Radon CC cap is **5**, stricter than High floor 8; no deviation.
+- Self-CI Radon CC cap is **5** on `scripts/quality_gates`, stricter than High floor 8; the rest of `scripts/` and `src/` uses the profile floors (CC 8, MI above 40) through `scripts/radon_authored.py`. No deviation.
+- Self-CI gates every authored module (PDO-SELFGATE-001): `scripts/coverage_modules.py` checks statement and branch coverage of each module from the pytest JSON report (branch coverage is on in `[tool.coverage.run]`), `radon_authored.py` checks CC and MI, `mypy` runs with `strict = true`, and `ruff format --check` must pass. `scripts/vendored_modules.txt` is the one list of vendored scaffold copies (`check_suppressions.py`, `suppression_*.py`, `lint-doc-links.py`, `validate-yaml.py`). They are left out of coverage, mutation, radon, mypy and the format check, and are owned upstream. A new module over CC 8 or under MI 40 is split, not excluded.
 - **Dependabot private git:** `registries: github-private` is on
   `github-actions`, `uv`, `npm`, and `pre-commit`. The updater clones with
   `--recurse-submodules`. Do not attach it to pip. After the registry was
@@ -245,3 +248,5 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
 *Last updated: 2026-12-22 — 3.17.0: `python-scripts.yml` gates and scheduled modes, commondevops v6.30.0, containerdevops 6.25.0, image guard; next: caller adoption of `python-scripts.yml`.*
 
 *Last updated: 2026-12-22 — 3.18.0: commondevops v6.31.0, containerdevops 6.26.0, `check_rescan_parity`, ci-python user looked up by id; next: 3.18.1 digest write-back, then 4.0.0 gate fixes (PDO-GATEREAD-001, PDO-SELFGATE-001).*
+
+*Last updated: 2026-12-22 — PDO-SELFGATE-001: self-CI gates per-module coverage, radon on all authored modules, mypy strict and ruff format.*
