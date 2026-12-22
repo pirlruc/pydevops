@@ -1712,7 +1712,7 @@ milestones:
               - REL-PUB-005
               - CI-034
           - id: PDO-WAVE6-001-T4
-            status: open
+            status: done
             title: Enable verify_signature on ci-python rescans and write back digests after cosign 3 publish
             instructions:
               files:
