@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.18.0] - 2026-12-22
+
 ### Changed
 
 - Pins commondevops v6.31.0 and containerdevops 6.26.0. The registry sweep lists with `packages: read` and holds `packages: write` only in its delete job.
