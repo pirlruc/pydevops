@@ -141,6 +141,9 @@ is present. **High** strictness also fails closed if `interrogate.txt` is missin
 Other numeric thresholds (coverage %, Pylint, Radon CC/MI, duplication, issues/KLoC,
 vulnerabilities) are defined alongside these in the same `Thresholds` table in code.
 
+Statement and branch coverage measure `src` when the working directory has one, and `.` otherwise.
+A module under `src` that no test imports counts as missed.
+
 The **`Evaluate configured quality gates`** step (`python -m scripts.quality_gates`) is the **only**
 enforcement of aggregate vulnerability counts from **pip-audit** and **Grype** JSON artifacts; tier
 limits (for example Low allows up to two high-severity findings) come from that table. Do not add a

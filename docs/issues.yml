@@ -1537,6 +1537,36 @@ milestones:
           verification:
           - sh scripts/check-ci-local.sh
           - One dispatch of the weekly workflow passes the mutation job
+      - id: PDO-COVSRC-001
+        status: done
+        title: Count the modules no test imports in a src layout
+        decision: In the context of the coverage gate of python-quality, facing a src layout where a module
+          no test imports never reaches the report, we decided to measure src when it exists, to achieve a
+          coverage figure that counts every module, accepting a lower figure for callers with untested modules.
+        overview:
+          problem: >-
+            ci_run_quality.sh runs pytest with --cov=. and coverage.py lists files nobody imported only
+            below a package directory. src/ has no __init__.py, so in a src layout an untested module is
+            missing from coverage.json and the floor passes. The caller harness found it: its fail case
+            added an untested module and still reported 100 percent.
+          goal: A src layout measures src, so an untested module counts as missed, and a flat layout keeps --cov=.
+        acceptance_criteria:
+        - A test fails on the old code with a src layout
+        - The harness fail case for python-quality fails on coverage
+        guardrail_refs:
+        - PY-TEST-002
+        - CI-035
+        tasks:
+        - id: PDO-COVSRC-001-T1
+          status: done
+          title: Measure src when it exists
+          instructions:
+            files:
+            - scripts/ci_run_quality.sh
+            - tests/test_coverage_source.py
+          verification:
+          - tests/test_coverage_source.py fails before the fix and passes after it
+          - sh scripts/check-ci-local.sh
       - id: PDO-TYPECHECK-001
         status: open
         title: Offer ty as the type checker once the guardrails admit it

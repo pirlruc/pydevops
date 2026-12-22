@@ -373,11 +373,18 @@ elif [[ "${want_test}" == "1" ]]; then
     else
         pytest_bin=()
     fi
+    # coverage.py lists unimported files only below a package directory, and
+    # src/ has none. Measuring src makes a module no test imports count as
+    # missed instead of vanishing from the report (PDO-COVSRC-001, CI-035).
+    cov_source=.
+    if [[ -d src ]]; then
+        cov_source=src
+    fi
     if [[ ${#pytest_bin[@]} -gt 0 ]]; then
         _py_rc=0
         "${pytest_bin[@]}" \
             --ignore="$PYTEST_IGNORE" \
-            --cov=. \
+            --cov="${cov_source}" \
             --cov-branch \
             --cov-report=term-missing \
             --cov-report=html:"$OUT/htmlcov" \
