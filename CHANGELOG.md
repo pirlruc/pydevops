@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [3.14.0] - 2026-12-22
+
 ### Changed: stricter, can turn a caller red
 
 - The mutation score gate reads `mutation_score_min` from the caller profile (`MUTMUT_PROFILE`, default `docs/guardrails/python/profile.thresholds.yml`). A missing file or key fails. `MUTMUT_MIN_SCORE` can only raise the floor; a lower value fails (PY-TEST-005, PDO-MUT-001).
@@ -24,6 +26,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed
 
 - The docs say why the Any-density and high-vulnerability caps come from the tier: the org Python profile has no key for them (PDO-CAP-001).
+- `scripts/check-ci-local.sh` runs the cyclomatic complexity cap and the maintainability floor of the scripts job, as CI does.
 
 ## [3.13.1] - 2026-12-22
 
