@@ -1374,8 +1374,9 @@ milestones:
                 - .github/workflows/python-quality.yml
                 - scripts/quality_gates/gates_mypy.py
             verification:
+              - Parked until guardrails GR-PYMEASURE-001 names the measures basedpyright stands in for. The mypy type-coverage and imprecision rows apply at every tier, and basedpyright reports neither, so offering it now lowers a gate
               - type_checker accepts mypy or basedpyright, never both (PY-RUN-005)
-              - The High tier states which Any and precision gates basedpyright replaces
+              - Each tier gates basedpyright on the measures GR-PYMEASURE-001 defines
             guardrail_refs:
               - PY-RUN-005
       - id: PDO-LINT-001

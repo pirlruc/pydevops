@@ -135,7 +135,7 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 
 ## Suggested next work
 
-0. PDO-TOOLS-001-T5: a `type_checker` input (mypy or basedpyright, never both, PY-RUN-005). basedpyright has no numeric type-coverage or line-precision report, so the High tier for basedpyright needs a decision first: replace those two rows with a strict-settings gate, require mypy at High, or leave basedpyright out. basedpyright installs from its own uv group, so the image does not change.
+0. PDO-TOOLS-001-T5 (`type_checker`, basedpyright) is parked until guardrails GR-PYMEASURE-001 (pirlruc/guardrails#892) names the measures basedpyright stands in for. The mypy type-coverage and imprecision rows apply at every tier, not only High, and basedpyright reports neither, so offering it now lowers a gate. The design (own uv group, `basedpyright_report.py`, a smoke job) needs no image change when it resumes.
 1. PDO-SCRIPTS-001 goes into a separate `python-scripts.yml` (a `gates` and a `scheduled` mode, tools from the caller's hash lock, per-module coverage), in two pull requests. A mode of `python-quality.yml` would mix two tool sources.
 2. The ci-python structure test has no vulture command test. Add it with the next change under `docker/ci-python/`, which republishes the image.
 3. Callers move to **3.16.0** (PYDEVOPS-001 is filed in the twelve callers and names 3.15.0; 3.16.0 only adds the devops_ref guard). `devops_ref` must be a full SHA or an `X.Y.Z` tag. Do not cut a second GitHub Release for the digest write-back. Do not move `3.2.3` through `3.3.0`.
