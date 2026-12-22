@@ -211,6 +211,64 @@ Scheduled mutation testing for a caller (PY-TEST-005). Call it from a `schedule`
   `working_directory`, `python_version`, `profile`, `min_score`, `timeout_minutes` (default 90),
   `concurrency_suffix`. The job needs `contents: read`.
 
+## `python-package.yml`
+
+Builds the wheel and the source archive of a package, checks them, and uploads one artifact. The
+upload to PyPI stays in the caller, because a reusable workflow cannot be the trusted publisher.
+
+- The build runs `uv build --build-constraint <build_constraints> --require-hashes`, so the build
+  backend comes from a hash-locked file (CI-039). Generate it with
+  `uv pip compile --generate-hashes` from a one-line input such as `hatchling==1.29.0`. A missing
+  file fails the job.
+- The job fails when no file was built, when the metadata is invalid, or when the version of the
+  package differs from the expected one (CI-035). On a tag, an empty `expected_version` means the
+  tag name without a leading `v`. On another ref an empty value skips the comparison, and the step
+  summary says so.
+- The wheel is installed in a clean virtual environment without its dependencies, and the package is
+  imported from outside the project directory. A package that needs its dependencies to import
+  passes `runtime_requirements`, a hash-locked file that installs with `--require-hashes` first
+  (CI-039). Nothing installs from the index without a hash.
+- The artifact `python-package-dist` (with `-<concurrency_suffix>` when set) holds the wheel, the
+  source archive, and a `.sha256` sidecar for each.
+
+| Item | Value |
+| --- | --- |
+| Inputs | `devops_repository`, `devops_ref` (CI-034, as for `python-quality.yml`), `working_directory` (default `.`), `python_version` (default `3.13`), `expected_version`, `import_name`, `build_constraints` (required, relative to `working_directory`), `runtime_requirements` (relative to `working_directory`), `concurrency_suffix` |
+| Secret | `checkout_token` (optional, for a private DevOps checkout) |
+| Outputs | `artifact_name`, `version`, `wheel`, `sdist` |
+| Permissions | Workflow `{}`; the job needs `contents: read` (CI-052) |
+
+The caller publishes in its own job, which needs this call:
+
+```yaml
+permissions: {}
+
+jobs:
+  package:
+    permissions:
+      contents: read
+    uses: pirlruc/pydevops/.github/workflows/python-package.yml@<tag>
+    with:
+      devops_repository: pirlruc/pydevops
+      devops_ref: <tag>
+      build_constraints: build-constraints.txt
+      import_name: my_package
+
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: ${{ needs.package.outputs.artifact_name }}
+          path: dist
+      - run: rm -- dist/*.sha256
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+```
+
 ## This DevOps repository only
 
 The following workflows are **not** meant as the primary `uses:` target for application quality

@@ -161,6 +161,7 @@ jobs:
               - '.github/config/**'
               - '.github/dependencies/**'
               - '.github/workflows/python-quality.yml'
+              - '.github/workflows/python-package.yml'
               - '.github/workflows/devops-ci.yml'
               - 'scripts/**'
               - 'fixtures/**'
@@ -521,6 +522,21 @@ jobs:
       working_directory: fixtures/quality
       strictness_level: Medium
 
+  # Builds and checks the fixture package. The upload stays in a caller.
+  package:
+    needs: changes
+    if: needs.changes.outputs.quality == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/python-package.yml
+    with:
+      working_directory: fixtures/quality
+      build_constraints: build-constraints.txt
+      expected_version: 0.1.0
+      devops_repository: pirlruc/pydevops
+      devops_ref: ${{ github.sha }}
+      concurrency_suffix: package
+
   # One required check for every other job (CI-032, CI-044). A skipped job passes,
   # so a Dependabot pull request can still merge.
   required:
@@ -535,6 +551,7 @@ jobs:
       - changes
       - ci-scripts
       - smoke
+      - package
     permissions: {}
     uses: pirlruc/commondevops/.github/workflows/common-required-jobs.yml@a67a2a71f9af7da3cea06e3ed1aed2aa25925a44 # v6.29.0
     with:

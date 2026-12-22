@@ -1430,7 +1430,7 @@ milestones:
           - CI-008
 
       - id: PDO-PKGBUILD-001
-        status: open
+        status: done
         title: Build and check a Python package in one reusable workflow
         decision: In the context of packages on PyPI, facing six repositories that write the same build job
           by hand, we decided to share the build and its checks and to leave the upload in the caller, to achieve
@@ -1450,7 +1450,7 @@ milestones:
         - CI-052
         tasks:
         - id: PDO-PKGBUILD-001-T1
-          status: open
+          status: done
           title: Write the workflow with a passing and a failing fixture
           instructions:
             files:
