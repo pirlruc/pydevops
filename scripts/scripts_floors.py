@@ -229,12 +229,20 @@ def recorded_floor(text: str) -> tuple[str, float]:
         raise argparse.ArgumentTypeError(f'{text!r} is not PATH=VALUE') from exc
 
 
-def report_problems(files: dict[str, Any], recorded: dict[str, float]) -> list[str]:
+def module_key(path: str) -> str:
+    """Return a module path without a leading ``./``, for comparison."""
+    return path.strip().removeprefix('./')
+
+
+def report_problems(
+    files: dict[str, Any], recorded: dict[str, float], authored: Sequence[str] = ()
+) -> list[str]:
     """Return why a report cannot be checked: no modules, no branches, unknown records.
 
     Args:
         files: The ``files`` map of a coverage JSON report.
         recorded: Lower MI floors by module path.
+        authored: Authored module paths; each one must be in the report (PY-TEST-002).
 
     Returns:
         One message per problem; empty when the report can be checked.
@@ -243,6 +251,11 @@ def report_problems(files: dict[str, Any], recorded: dict[str, float]) -> list[s
         return ['the coverage report has no modules, so nothing was checked']
     unknown = sorted(set(recorded) - set(files))
     found = [f'recorded MI floor for {name}, which the report does not measure' for name in unknown]
+    measured = {module_key(name) for name in files}
+    found.extend(
+        f'PY-TEST-002: {name} is authored but the coverage report does not measure it'
+        for name in sorted({module_key(path) for path in authored if path.strip()} - measured)
+    )
     for name, data in sorted(files.items()):
         if 'num_branches' not in data['summary']:
             found.append(
@@ -256,6 +269,7 @@ def report_failures(
     metrics: tuple[dict[str, Any], dict[str, Any]],
     floors: dict[str, float],
     recorded: dict[str, float],
+    authored: Sequence[str] = (),
 ) -> list[str]:
     """Return every failure of the modules in one coverage report.
 
@@ -264,12 +278,13 @@ def report_failures(
         metrics: Output of ``radon cc -j`` and of ``radon mi -j``.
         floors: The Python floors.
         recorded: Lower MI floors by module path.
+        authored: Authored module paths that the report must contain.
 
     Returns:
         One message per failure; empty when every module meets its floors.
     """
     files = report.get('files') or {}
-    found = report_problems(files, recorded)
+    found = report_problems(files, recorded, authored)
     if found:
         return found
     modules = sorted(files)
@@ -317,11 +332,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         '--recorded-mi', type=recorded_floor, action='append', default=[], metavar='PATH=VALUE'
     )
+    parser.add_argument(
+        '--authored',
+        type=Path,
+        help='file with one authored module path per line; each must be in the report',
+    )
     args = parser.parse_args(argv)
     try:
+        authored = args.authored.read_text(encoding='utf-8').splitlines() if args.authored else []
         floors = require_python_floors(args.profile)
         metrics = (read_object(args.cc), read_object(args.mi))
-        found = report_failures(read_object(args.report), metrics, floors, dict(args.recorded_mi))
+        found = report_failures(read_object(args.report), metrics, floors, dict(args.recorded_mi), authored)
     except (OSError, ValueError, KeyError, ThresholdError) as exc:
         found = [f'cannot check the floors: {exc!r}']
     for item in found:
