@@ -572,3 +572,26 @@ def test_scripts_mode_skips_coverage(tmp_out: Path, monkeypatch: pytest.MonkeyPa
     assert any(r.get('gate') == 'Package mode' for r in rows)
     assert not any(r.get('gate') == 'Coverage (line)' for r in rows)
     assert passed or not any('line coverage' in str(r) for r in rows)
+
+
+def test_high_tier_caps_kept_under_profile_overlay(tmp_path: Path) -> None:
+    """The profile overlay keeps the tier's Any-density and vulnerability caps (PDO-CAP-001)."""
+    from scripts.quality_gates.config import resolve_thresholds
+
+    profile = tmp_path / 'profile.thresholds.yml'
+    profile.write_text(
+        '\n'.join([
+            'statement_coverage: 80',
+            'branch_coverage: 80',
+            'doc_coverage: 80',
+            'max_cyclomatic_complexity: 12',
+            'avg_cyclomatic_complexity: 6',
+            'min_maintainability_index: 30',
+            'avg_maintainability_index: 50',
+        ]),
+        encoding='utf-8',
+    )
+    high = resolve_thresholds('High', str(profile))
+    assert high.coverage.line_min == 80
+    assert high.mypy_any_per_kloc_lt <= 1.0
+    assert high.vuln_high_max == 0

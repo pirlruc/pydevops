@@ -1325,7 +1325,7 @@ milestones:
             guardrail_refs:
               - PY-TEST-005
       - id: PDO-LINT-001
-        status: open
+        status: done
         title: Include test source roots in pylint phase and document migration ignore patterns
         overview:
           problem: >-
@@ -1348,7 +1348,7 @@ milestones:
           accurate `Code issues per KLoC` gate measurements,
           accepting a small runner wrapper update.
       - id: PDO-SECRETS-001
-        status: open
+        status: done
         title: Use the root Gitleaks settings when a working directory is set
         overview:
           problem: >-
@@ -1767,7 +1767,7 @@ milestones:
               - PY-SEC-008
 
       - id: PDO-MUT-001
-        status: open
+        status: done
         title: Read the mutmut floor from the consumer Python profile
         decision: >-
           In the context of a scheduled mutation run, facing a score
@@ -1792,7 +1792,7 @@ milestones:
           - CI-008
         tasks:
           - id: PDO-MUT-001-T1
-            status: open
+            status: done
             title: Read mutation_score_min from the consumer profile
             instructions:
               files:
@@ -1805,7 +1805,7 @@ milestones:
               - PY-TEST-005
 
       - id: PDO-CAP-001
-        status: open
+        status: done
         title: Read Any density and vulnerability caps from the consumer profile
         decision: >-
           In the context of a Python quality job, facing Any-density and
@@ -1833,7 +1833,7 @@ milestones:
           - PY-SEC-008
         tasks:
           - id: PDO-CAP-001-T1
-            status: open
+            status: done
             title: Move the two caps onto the profile or document the tier
             instructions:
               files:

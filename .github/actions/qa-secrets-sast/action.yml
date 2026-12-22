@@ -15,6 +15,13 @@ inputs:
   devops-checkout-path:
     description: Absolute path to the DevOps clone (…/workspace/.devops)
     required: true
+  working-directory:
+    description: >-
+      Project directory relative to the workspace. Its .gitleaks.toml wins over
+      the one in the repository root (PDO-SECRETS-001). The scan still covers
+      the whole repository.
+    required: false
+    default: "."
 runs:
   using: composite
   steps:
@@ -49,14 +56,21 @@ runs:
       env:
         OUT: ${{ inputs.quality-output-dir }}
         WS: ${{ inputs.workspace }}
+        DEVOPS: ${{ inputs.devops-checkout-path }}
+        WORKDIR: ${{ inputs.working-directory }}
       run: |
         set -euo pipefail
         mkdir -p "$OUT"
         cd "$WS"
         git config --global --add safe.directory "$WS" || true
-        gitleaks detect --source . --no-banner --verbose --redact \
+        settings="$(bash "$DEVOPS/scripts/gitleaks_config.sh" "$WS" "$WORKDIR")"
+        config_args=()
+        if [[ -n "$settings" ]]; then
+          config_args=(--config "$settings")
+        fi
+        gitleaks detect --source . "${config_args[@]}" --no-banner --verbose --redact \
           --report-format json --report-path "$OUT/gitleaks.json" --exit-code 0
-        gitleaks detect --source . --no-banner --verbose --redact \
+        gitleaks detect --source . "${config_args[@]}" --no-banner --verbose --redact \
           --report-format sarif --report-path "$OUT/gitleaks.sarif" --exit-code 0
     - name: Fail when secrets are reported
       shell: bash

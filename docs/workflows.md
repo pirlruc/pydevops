@@ -144,6 +144,21 @@ vulnerabilities) are defined alongside these in the same `Thresholds` table in c
 Statement and branch coverage measure `src` when the working directory has one, and `.` otherwise.
 A module under `src` that no test imports counts as missed.
 
+The Any-density cap and the high-vulnerability cap come from the tier, not from the caller
+profile: the org Python profile has no key for them yet (PDO-CAP-001). On High they are under
+1 Any per 1K SLOC and 0 high vulnerabilities.
+
+Pylint scans the working directory with `src` and `tests` (when present) on `PYTHONPATH`, the
+way pytest finds them, so `import conftest` in a test is not an import error. Pylint walks the
+tree itself, so `[tool.pylint.main] ignore` and `ignore-patterns` in the caller's
+`pyproject.toml` exclude migrations and other files; list them there, or in `generated_paths`
+when the tree is generated (PDO-LINT-001).
+
+The secrets scan covers the whole repository. It reads `.gitleaks.toml` from `working_directory`
+when that file exists, and otherwise the one in the repository root; with neither it uses the
+Gitleaks built-in rules. The job log names the file in use. No symbolic link between the two
+places is needed (PDO-SECRETS-001).
+
 The **`Evaluate configured quality gates`** step (`python -m scripts.quality_gates`) is the **only**
 enforcement of aggregate vulnerability counts from **pip-audit** and **Grype** JSON artifacts; tier
 limits (for example Low allows up to two high-severity findings) come from that table. Do not add a
@@ -207,12 +222,13 @@ ______________________________________________________________________
 
 ### `devops-scheduled.yml`
 
-**Purpose:** Weekly **Thursday 06:17 UTC** (`17 6 * * 4`, after commondevops Mon /
-containerdevops Tue / cppdevops Wed) plus **`workflow_dispatch`**: **workflow
-lint**, **OpenSSF Scorecard**, and the token audit via commondevops **5.4.1**
-(`d03953476f3d5fa1081a0834d9882007ff26dd91`), **Mutmut** (`mutmut run` → `export-cicd-stats` →
-**`scripts/mutmut_score_gate.py`** with **`MUTMUT_MIN_SCORE=85`**) + artifact
-upload, **Python EOL watch** (issues) + gate.
+**Purpose:** Weekly **Thursday 06:17 UTC** (`17 6 * * 4`) plus **`workflow_dispatch`**: the
+commondevops security orchestrator (workflow lint, OpenSSF Scorecard, token audit, and rescans of
+the images in the newest release), **Mutmut** (`mutmut run` → `export-cicd-stats` →
+`python3 -m scripts.mutmut_score_gate`) with artifact upload, and the **Python EOL watch**.
+The mutation floor is `mutation_score_min` in the profile that `MUTMUT_PROFILE` names; this
+repository passes its vendored `scripts/python.profile.thresholds.yml` (PY-TEST-005). A missing file or key fails the job. `MUTMUT_MIN_SCORE` can only raise the floor;
+this repository sets 85.
 
 **`GITHUB_TOKEN` scopes:** Per job (`contents`, `actions`, `issues`, `security-events`, `id-token`).
 

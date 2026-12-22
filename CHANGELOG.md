@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed: stricter, can turn a caller red
+
+- The mutation score gate reads `mutation_score_min` from the caller profile (`MUTMUT_PROFILE`, default `docs/guardrails/python/profile.thresholds.yml`). A missing file or key fails. `MUTMUT_MIN_SCORE` can only raise the floor; a lower value fails (PY-TEST-005, PDO-MUT-001).
+- The secrets scan reads `.gitleaks.toml` from `working_directory` when that file exists, before the one in the repository root. The job log names the file in use (PDO-SECRETS-001).
+
+### Fixed
+
+- Pylint runs with `src` and `tests` on `PYTHONPATH`, so `import conftest` in a test no longer counts as an import error in the issues-per-KLoC gate (PDO-LINT-001).
+
+### Changed
+
+- The docs say why the Any-density and high-vulnerability caps come from the tier: the org Python profile has no key for them (PDO-CAP-001).
+
 ## [3.13.1] - 2026-12-22
 
 ### Changed
