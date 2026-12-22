@@ -56,5 +56,3 @@ def render_markdown(data: dict[str, Any], reason_max: int = 100) -> str:
         )
     lines.extend(['', '### Verdict', '', verdict, ''])
     return '\n'.join(lines)
-
-

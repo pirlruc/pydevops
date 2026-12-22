@@ -8,7 +8,9 @@ from pathlib import Path
 import pytest
 
 
-def test_license_gate_missing_sbom_fails_closed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def test_license_gate_missing_sbom_fails_closed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """No SBOM file exits 1."""
     from scripts import license_gate
 

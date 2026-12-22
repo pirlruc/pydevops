@@ -11,6 +11,7 @@ from scripts.scorecard_sarif_utils import (
     snippet_from_sarif_result,
 )
 
+
 def _rule_name(rule: dict[str, Any]) -> str:
     """Resolve human-readable rule name from SARIF rule object."""
     name = rule.get('name')

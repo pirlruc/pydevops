@@ -13,9 +13,9 @@ from scripts.quality_gates.readers_mypy_lineprecision import (
 )
 
 __all__ = [
-    "mypy_any_exprs_report_usable",
-    "mypy_any_exprs_totals",
-    "mypy_imprecision_pct",
-    "mypy_lineprecision_report_usable",
-    "mypy_lineprecision_totals",
+    'mypy_any_exprs_report_usable',
+    'mypy_any_exprs_totals',
+    'mypy_imprecision_pct',
+    'mypy_lineprecision_report_usable',
+    'mypy_lineprecision_totals',
 ]

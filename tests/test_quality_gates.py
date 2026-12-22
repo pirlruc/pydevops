@@ -531,19 +531,23 @@ def test_mypy_high_fails_zero_slocs_for_density(tmp_out: Path) -> None:
     assert any('SLOC is 0' in str(r.get('actual', '')) for r in rows)
 
 
-def test_consumer_thresholds_overlay_coverage(tmp_out: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_consumer_thresholds_overlay_coverage(
+    tmp_out: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A present profile supplies the coverage floor (PDO-THRESH-002)."""
     profile = tmp_path / 'profile.thresholds.yml'
     profile.write_text(
-        '\n'.join([
-            'statement_coverage: 99',
-            'branch_coverage: 99',
-            'doc_coverage: 95',
-            'max_cyclomatic_complexity: 8',
-            'avg_cyclomatic_complexity: 5',
-            'min_maintainability_index: 40',
-            'avg_maintainability_index: 60',
-        ]),
+        '\n'.join(
+            [
+                'statement_coverage: 99',
+                'branch_coverage: 99',
+                'doc_coverage: 95',
+                'max_cyclomatic_complexity: 8',
+                'avg_cyclomatic_complexity: 5',
+                'min_maintainability_index: 40',
+                'avg_maintainability_index: 60',
+            ]
+        ),
         encoding='utf-8',
     )
     monkeypatch.setenv('CONSUMER_THRESHOLDS', str(profile))
@@ -582,15 +586,17 @@ def test_high_tier_caps_kept_under_profile_overlay(tmp_path: Path) -> None:
 
     profile = tmp_path / 'profile.thresholds.yml'
     profile.write_text(
-        '\n'.join([
-            'statement_coverage: 80',
-            'branch_coverage: 80',
-            'doc_coverage: 80',
-            'max_cyclomatic_complexity: 12',
-            'avg_cyclomatic_complexity: 6',
-            'min_maintainability_index: 30',
-            'avg_maintainability_index: 50',
-        ]),
+        '\n'.join(
+            [
+                'statement_coverage: 80',
+                'branch_coverage: 80',
+                'doc_coverage: 80',
+                'max_cyclomatic_complexity: 12',
+                'avg_cyclomatic_complexity: 6',
+                'min_maintainability_index: 30',
+                'avg_maintainability_index: 50',
+            ]
+        ),
         encoding='utf-8',
     )
     high = resolve_thresholds('High', str(profile))

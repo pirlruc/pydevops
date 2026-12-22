@@ -13,7 +13,9 @@ from scripts.quality_gates.config import normalized_strictness_level
 from scripts.quality_gates.evaluation import evaluate, evaluate_semgrep_shield_only
 
 
-def _evaluate(root: Path, strictness: str, *, shield_only: bool) -> tuple[bool, list[dict[str, Any]]]:
+def _evaluate(
+    root: Path, strictness: str, *, shield_only: bool
+) -> tuple[bool, list[dict[str, Any]]]:
     """Dispatch the full gate set or the Semgrep-only shield."""
     if shield_only:
         return evaluate_semgrep_shield_only(root, strictness)

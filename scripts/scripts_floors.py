@@ -346,7 +346,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         authored = args.authored.read_text(encoding='utf-8').splitlines() if args.authored else []
         floors = require_python_floors(args.profile)
         metrics = (read_object(args.cc), read_object(args.mi))
-        found = report_failures(read_object(args.report), metrics, floors, dict(args.recorded_mi), authored)
+        found = report_failures(
+            read_object(args.report), metrics, floors, dict(args.recorded_mi), authored
+        )
     except (OSError, ValueError, KeyError, ThresholdError) as exc:
         found = [f'cannot check the floors: {exc!r}']
     for item in found:

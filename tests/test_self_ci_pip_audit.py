@@ -32,13 +32,21 @@ def _run(tmp_path: Path, payload: object, rc: str = '0') -> subprocess.Completed
     (tmp_path / '_ci_summary' / 'pip_audit.json').write_text(json.dumps(payload), encoding='utf-8')
     return subprocess.run(
         [sys.executable, '-I', '-c', _summary_script()],
-        check=False, capture_output=True, text=True, cwd=tmp_path, env={'PIP_AUDIT_RC': rc},
+        check=False,
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        env={'PIP_AUDIT_RC': rc},
     )
 
 
 def test_a_finding_without_severity_fails(tmp_path: Path) -> None:
     """One vulnerability fails, whatever its (absent) severity."""
-    payload = {'dependencies': [{'name': 'x', 'version': '1', 'vulns': [{'id': 'GHSA-1', 'fix_versions': ['2']}]}]}
+    payload = {
+        'dependencies': [
+            {'name': 'x', 'version': '1', 'vulns': [{'id': 'GHSA-1', 'fix_versions': ['2']}]}
+        ]
+    }
     result = _run(tmp_path, payload, rc='1')
     assert result.returncode == 1
     assert 'PIP-AUDIT SUMMARY: total=1' in result.stdout
@@ -46,7 +54,10 @@ def test_a_finding_without_severity_fails(tmp_path: Path) -> None:
     assert 'FAIL' in result.stderr
 
 
-@pytest.mark.parametrize('payload', [{'dependencies': []}, {'dependencies': [{'name': 'x', 'version': '1', 'vulns': []}]}])
+@pytest.mark.parametrize(
+    'payload',
+    [{'dependencies': []}, {'dependencies': [{'name': 'x', 'version': '1', 'vulns': []}]}],
+)
 def test_no_finding_passes(tmp_path: Path, payload: object) -> None:
     """A clean audit passes."""
     result = _run(tmp_path, payload)

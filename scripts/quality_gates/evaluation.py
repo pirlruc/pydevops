@@ -86,12 +86,14 @@ def _coverage_and_lint(
         _extend(rows, failures, gate_coverage_line(line_cov, thresholds, strictness))
         _extend(rows, failures, gate_coverage_branch(branch_cov, thresholds, strictness))
     else:
-        rows.append({
-            'gate': 'Package mode',
-            'actual': 'scripts',
-            'required': 'skip install, mypy, and coverage floors',
-            'ok': True,
-        })
+        rows.append(
+            {
+                'gate': 'Package mode',
+                'actual': 'scripts',
+                'required': 'skip install, mypy, and coverage floors',
+                'ok': True,
+            }
+        )
     _extend(rows, failures, gate_pylint(pylint_score(root), thresholds, strictness))
     if not scripts_only:
         _extend(rows, failures, gate_pytest_exit(pytest_exit_code(root), strictness))

@@ -48,7 +48,9 @@ def _overall_score(data: dict[str, Any], checks: list[dict[str, Any]]) -> float 
     return _aggregate_overall_score(data)
 
 
-def _needs_action(checks: list[dict[str, Any]], overall: float | None, threshold: float = 6.0) -> bool:
+def _needs_action(
+    checks: list[dict[str, Any]], overall: float | None, threshold: float = 6.0
+) -> bool:
     """True when aggregate/check score is below review threshold."""
     if overall is not None and overall < threshold:
         return True

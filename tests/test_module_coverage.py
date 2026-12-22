@@ -281,7 +281,10 @@ def test_pins_main_is_quiet_when_nothing_changes(
     wf = tmp_path / '.github' / 'workflows' / 't.yml'
     wf.parent.mkdir(parents=True)
     wf.write_text('uses: actions/checkout@v6\n', encoding='utf-8')
-    _write(tmp_path / '.github' / 'dependencies' / 'github-actions-pins.json', {'actions/checkout': 'v6'})
+    _write(
+        tmp_path / '.github' / 'dependencies' / 'github-actions-pins.json',
+        {'actions/checkout': 'v6'},
+    )
     monkeypatch.setattr(mod, '_repo_root', lambda: tmp_path)
     monkeypatch.setattr(sys, 'argv', ['github_actions_pins'])
     mod.main()

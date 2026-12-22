@@ -141,7 +141,9 @@ def test_check_file_allows_sha_pin_for_structured_entry(tmp_path: Path) -> None:
 
 def test_check_file_rejects_structured_entry_without_comment(tmp_path: Path) -> None:
     wf = tmp_path / 'w.yml'
-    wf.write_text('  - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd\n', encoding='utf-8')
+    wf.write_text(
+        '  - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd\n', encoding='utf-8'
+    )
     errs = _check_file(
         wf,
         {

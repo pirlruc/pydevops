@@ -212,66 +212,72 @@ def _build_strictness() -> dict[str, Thresholds]:
     the caller profile once the org profile defines them.
     """
     org = load_org_python_floors()
-    high = _tier(dict(
-        coverage_line_min=org['statement_coverage'],
-        coverage_branch_min=org['branch_coverage'],
-        pylint_score_min=9.5,
-        cyclomatic_max=org['max_cyclomatic_complexity'],
-        cyclomatic_avg_max=org['avg_cyclomatic_complexity'],
-        maintainability_index_min=org['min_maintainability_index'],
-        maintainability_index_avg_min=org['avg_maintainability_index'],
-        duplication_max_pct=5.0,
-        issues_per_kloc_slocs_max=5.0,
-        docstring_coverage_min=org['doc_coverage'],
-        docstring_issues_per_kloc_cloc_max=2.0,
-        mypy_type_coverage_min=95.0,
-        # mypy's Imprecise column counts omitted generics (PEP 695 type
-        # variables). A generic module is about 20% imprecise while the
-        # any-exprs gate stays at zero Anys. Any budget stays on any-exprs.
-        mypy_imprecision_lt_pct=25.0,
-        mypy_any_per_kloc_lt=1.0,
-        vuln_high_max=0,
-        vuln_medium_max=5,
-        bandit_findings_max=0,
-    ))
-    medium = _tier(dict(
-        coverage_line_min=85.0,
-        coverage_branch_min=80.0,
-        pylint_score_min=8.0,
-        cyclomatic_max=10,
-        cyclomatic_avg_max=7,
-        maintainability_index_min=20.0,
-        maintainability_index_avg_min=40.0,
-        duplication_max_pct=15.0,
-        issues_per_kloc_slocs_max=15.0,
-        docstring_coverage_min=85.0,
-        docstring_issues_per_kloc_cloc_max=5.0,
-        mypy_type_coverage_min=90.0,
-        mypy_imprecision_lt_pct=30.0,
-        mypy_any_per_kloc_lt=2.0,
-        vuln_high_max=0,
-        vuln_medium_max=10,
-        bandit_findings_max=3,
-    ))
-    low = _tier(dict(
-        coverage_line_min=70.0,
-        coverage_branch_min=65.0,
-        pylint_score_min=7.0,
-        cyclomatic_max=15,
-        cyclomatic_avg_max=10,
-        maintainability_index_min=10.0,
-        maintainability_index_avg_min=25.0,
-        duplication_max_pct=25.0,
-        issues_per_kloc_slocs_max=25.0,
-        docstring_coverage_min=70.0,
-        docstring_issues_per_kloc_cloc_max=8.0,
-        mypy_type_coverage_min=85.0,
-        mypy_imprecision_lt_pct=40.0,
-        mypy_any_per_kloc_lt=5.0,
-        vuln_high_max=2,
-        vuln_medium_max=25,
-        bandit_findings_max=15,
-    ))
+    high = _tier(
+        dict(
+            coverage_line_min=org['statement_coverage'],
+            coverage_branch_min=org['branch_coverage'],
+            pylint_score_min=9.5,
+            cyclomatic_max=org['max_cyclomatic_complexity'],
+            cyclomatic_avg_max=org['avg_cyclomatic_complexity'],
+            maintainability_index_min=org['min_maintainability_index'],
+            maintainability_index_avg_min=org['avg_maintainability_index'],
+            duplication_max_pct=5.0,
+            issues_per_kloc_slocs_max=5.0,
+            docstring_coverage_min=org['doc_coverage'],
+            docstring_issues_per_kloc_cloc_max=2.0,
+            mypy_type_coverage_min=95.0,
+            # mypy's Imprecise column counts omitted generics (PEP 695 type
+            # variables). A generic module is about 20% imprecise while the
+            # any-exprs gate stays at zero Anys. Any budget stays on any-exprs.
+            mypy_imprecision_lt_pct=25.0,
+            mypy_any_per_kloc_lt=1.0,
+            vuln_high_max=0,
+            vuln_medium_max=5,
+            bandit_findings_max=0,
+        )
+    )
+    medium = _tier(
+        dict(
+            coverage_line_min=85.0,
+            coverage_branch_min=80.0,
+            pylint_score_min=8.0,
+            cyclomatic_max=10,
+            cyclomatic_avg_max=7,
+            maintainability_index_min=20.0,
+            maintainability_index_avg_min=40.0,
+            duplication_max_pct=15.0,
+            issues_per_kloc_slocs_max=15.0,
+            docstring_coverage_min=85.0,
+            docstring_issues_per_kloc_cloc_max=5.0,
+            mypy_type_coverage_min=90.0,
+            mypy_imprecision_lt_pct=30.0,
+            mypy_any_per_kloc_lt=2.0,
+            vuln_high_max=0,
+            vuln_medium_max=10,
+            bandit_findings_max=3,
+        )
+    )
+    low = _tier(
+        dict(
+            coverage_line_min=70.0,
+            coverage_branch_min=65.0,
+            pylint_score_min=7.0,
+            cyclomatic_max=15,
+            cyclomatic_avg_max=10,
+            maintainability_index_min=10.0,
+            maintainability_index_avg_min=25.0,
+            duplication_max_pct=25.0,
+            issues_per_kloc_slocs_max=25.0,
+            docstring_coverage_min=70.0,
+            docstring_issues_per_kloc_cloc_max=8.0,
+            mypy_type_coverage_min=85.0,
+            mypy_imprecision_lt_pct=40.0,
+            mypy_any_per_kloc_lt=5.0,
+            vuln_high_max=2,
+            vuln_medium_max=25,
+            bandit_findings_max=15,
+        )
+    )
     return {'Low': low, 'Medium': medium, 'High': high}
 
 

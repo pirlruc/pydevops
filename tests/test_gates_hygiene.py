@@ -10,11 +10,14 @@ import pytest
 from scripts.quality_gates.gates_hygiene import gate_vulture_deptry
 
 
-def _reports(root: Path, deptry: object = (), vulture: str | None = '', vulture_exit: str | None = '0'
+def _reports(
+    root: Path, deptry: object = (), vulture: str | None = '', vulture_exit: str | None = '0'
 ) -> None:
     root.mkdir(exist_ok=True)
     if deptry is not None:
-        (root / 'deptry.json').write_text(json.dumps(list(deptry) if isinstance(deptry, tuple) else deptry), encoding='utf-8')
+        (root / 'deptry.json').write_text(
+            json.dumps(list(deptry) if isinstance(deptry, tuple) else deptry), encoding='utf-8'
+        )
     if vulture is not None:
         (root / 'vulture.txt').write_text(vulture, encoding='utf-8')
     if vulture_exit is not None:
@@ -46,7 +49,12 @@ def test_clean_reports_pass(tmp_path: Path) -> None:
 @pytest.mark.usefixtures('gate_on')
 def test_deptry_violation_fails(tmp_path: Path) -> None:
     """One unused or missing dependency fails."""
-    _reports(tmp_path, deptry=[{'error': {'code': 'DEP002', 'message': "'x' defined as a dependency but not used"}}])
+    _reports(
+        tmp_path,
+        deptry=[
+            {'error': {'code': 'DEP002', 'message': "'x' defined as a dependency but not used"}}
+        ],
+    )
     rows, failures = gate_vulture_deptry(tmp_path)
     assert failures == ['deptry findings']
     assert rows[0]['actual'] == '1'
@@ -55,7 +63,9 @@ def test_deptry_violation_fails(tmp_path: Path) -> None:
 @pytest.mark.usefixtures('gate_on')
 def test_vulture_finding_fails(tmp_path: Path) -> None:
     """One dead-code line fails."""
-    _reports(tmp_path, vulture="pkg/mod.py:3: unused function 'old' (60% confidence)\n", vulture_exit='3')
+    _reports(
+        tmp_path, vulture="pkg/mod.py:3: unused function 'old' (60% confidence)\n", vulture_exit='3'
+    )
     rows, failures = gate_vulture_deptry(tmp_path)
     assert failures == ['vulture findings']
     assert rows[1]['actual'] == '1'
@@ -82,7 +92,9 @@ def test_missing_or_broken_reports_fail_closed(
     assert failure in failures
 
 
-def test_hypothesis_gate_off_without_profile(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_hypothesis_gate_off_without_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """No profile input, no row."""
     from scripts.quality_gates.gates_hygiene import gate_hypothesis_profile
 

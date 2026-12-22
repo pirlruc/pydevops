@@ -42,9 +42,7 @@ def test_mi_floor_is_exclusive() -> None:
 
 def _patch(monkeypatch: pytest.MonkeyPatch, cc: dict[str, Any], mi: dict[str, Any]) -> None:
     monkeypatch.setattr(radon_authored, 'load_python_floors', lambda _root: FLOORS)
-    monkeypatch.setattr(
-        radon_authored, '_radon', lambda kind, _roots: cc if kind == 'cc' else mi
-    )
+    monkeypatch.setattr(radon_authored, '_radon', lambda kind, _roots: cc if kind == 'cc' else mi)
 
 
 def test_main_passes_and_prints_worst_values(
