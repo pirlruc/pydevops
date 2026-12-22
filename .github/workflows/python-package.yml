@@ -261,5 +261,5 @@ jobs:
         with:
           name: ${{ steps.names.outputs.artifact }}
           path: ${{ runner.temp }}/dist
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: error

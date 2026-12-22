@@ -5,8 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Breaking: a caller changes its call
+
+- `python-release.yml` now needs `build_constraints` (a hash-locked build backend file, as in `python-package.yml`) and, for callers other than `pirlruc/pydevops`, `devops_repository` and `devops_ref` with the CI-034 guard. It pins uv to `uv-version.txt`, builds with `--require-hashes`, installs cyclonedx-bom from `.github/dependencies/cyclonedx/requirements.txt` with hashes, reads the SBOM from the `uv sync` environment, and runs harden-runner (CI-039, PDO-GATEREAD-001).
+
 ### Changed: stricter, can turn a caller red
 
+- `python-mutation.yml` and `python-scripts.yml` in scheduled mode default the job timeout to 60 minutes, down from 90 (CI-003). Both take `timeout_minutes`; a caller that needs more records a deviation (PDO-GATEREAD-001).
 - `python-quality.yml` fails when `ruff format --check` would reformat a file. It wrote the result and never read it. The failure names the files, and a missing report fails too (PY-QUAL-001, PY-RUN-002, PDO-GATEREAD-001).
 - The temporary ruff config of `qa-app-install-and-ruff` uses `extend-select`, so the caller's own rule selection is kept and E, F and D are added. It replaced the selection before (CI-051, PDO-GATEREAD-001).
 - `python-quality.yml` `typecheck_strict` defaults to `true`. A caller that relied on the old default sets `false` and records a deviation (PY-RUN-005, PDO-GATEREAD-001).
@@ -14,6 +19,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- `scripts/gate-aggregate.sh` fails on a cancelled step. Only a skipped step is no finding; a cancelled one never finished its check (CI-035, PDO-AGGCANCEL-001).
+- Artifacts of `python-mutation.yml`, `python-scripts.yml` and `python-package.yml` are kept 1 day, not 7 (CI-041, PDO-GATEREAD-001).
 - `python-scripts.yml` treats `conftest.py` and `*_test.py` as test code, so vulture no longer flags pytest fixtures (PY-QUAL-003, PDO-GATEREAD-001).
 - The pip-audit step of `devops-ci.yml` fails on any finding. It counted only medium, high and critical, but pip-audit reports no severity, so it never failed (PY-SEC-004, PDO-GATEREAD-001).
 - `docs/workflows.md` documents `typecheck_strict`, `license_allow_list`, and the `python-codeql.yml` inputs.

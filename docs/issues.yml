@@ -1699,7 +1699,7 @@ milestones:
               - check_rescan_parity reports every rescan entry as matching
               - The structure tests pass on both variants
       - id: PDO-GATEREAD-001
-        status: open
+        status: done
         title: Make every written gate result decide the job
         decision: >-
           In the context of the reusable Python workflows and this repository's
@@ -1744,7 +1744,7 @@ milestones:
           - CI-051
         tasks:
           - id: PDO-GATEREAD-001-T1
-            status: open
+            status: done
             title: Fail python-quality and python-scripts on the results they write
             instructions:
               files:
@@ -1759,7 +1759,7 @@ milestones:
               - A test or fixture for each fix fails before it and passes after it
               - sh scripts/check-ci-local.sh
           - id: PDO-GATEREAD-001-T2
-            status: open
+            status: done
             title: Pin the release tools and bound the timeouts and retention
             instructions:
               files:
@@ -1830,6 +1830,75 @@ milestones:
                 - scripts/check-ci-local.sh
             verification:
               - No block over the CC cap and no module under the MI floor
+
+      - id: PDO-RETAIN-001
+        status: done
+        title: Keep the mutation results and the distribution artifact for one day
+        decision: >-
+          In the context of Actions artifacts of the Python reusables, facing
+          retention of 7 days where the CI profile sets 1, we decided 1 day for
+          the mutation results and the distribution, to achieve the org storage
+          rule, accepting that a caller attaches the distribution to a release
+          or publishes it in the same run.
+        overview:
+          problem: >-
+            python-mutation (mutmut-results), python-scripts
+            (python-scripts-mutmut), and python-package (the distribution)
+            upload with retention-days 7. The CI profile sets
+            actions_artifact_retention_days to 1, and CI-041 names test logs and
+            reports. PDO-QUOTA-001 (#184) had set the mutmut results to 1 day.
+          goal: >-
+            Every upload keeps its artifact for 1 day, or a recorded reason says
+            why one needs longer.
+        acceptance_criteria:
+          - The three uploads use retention-days 1, or a deviation records why the distribution needs longer
+          - A test or policy check fails when an upload keeps an artifact longer than the profile value
+        guardrail_refs:
+          - CI-041
+        tasks:
+          - id: PDO-RETAIN-001-T1
+            status: done
+            title: Set the retention of the three uploads
+            instructions:
+              files:
+                - .github/workflows/python-mutation.yml
+                - .github/workflows/python-scripts.yml
+                - .github/workflows/python-package.yml
+            verification:
+              - sh scripts/check-ci-local.sh
+
+      - id: PDO-AGGCANCEL-001
+        status: done
+        title: Count a cancelled step as a finding in the gate aggregator
+        decision: >-
+          In the context of scripts/gate-aggregate.sh, which collects the
+          continue-on-error steps of the reusable Python gates, facing a
+          cancelled step that is counted as passed, we decided to treat only a
+          skipped step as no finding, as commondevops does, to achieve a gate
+          that fails when a check did not finish, accepting a stricter gate.
+        overview:
+          problem: >-
+            gate-aggregate.sh skips outcomes "skipped" and "cancelled". A step
+            that was cancelled did not finish, so its check never ran, yet the
+            aggregate passes (CI-035). commondevops fixed the same script; the
+            cppdevops copy was fixed on 2026-12-22.
+          goal: >-
+            A cancelled outcome fails the aggregate unless ADVISORY=true.
+        acceptance_criteria:
+          - gate-aggregate.sh fails on name=cancelled and passes on name=skipped
+          - A test holds both cases, and the old script fails it
+        guardrail_refs:
+          - CI-035
+        tasks:
+          - id: PDO-AGGCANCEL-001-T1
+            status: done
+            title: Fail the aggregate on a cancelled step and add the test
+            instructions:
+              files:
+                - scripts/gate-aggregate.sh
+                - tests/test_gate_aggregate.py
+            verification:
+              - uv run pytest tests/test_gate_aggregate.py passes, and fails on the old script
 
   - name: Wave 6
     epics:

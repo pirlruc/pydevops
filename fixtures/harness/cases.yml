@@ -78,8 +78,8 @@ cases:
     github_only: [pass, fail]
     # On a branch the call builds, writes the SBOM and attests. The tag check and
     # the GitHub Release run only on a tag, so the pass case publishes nothing.
-    pass: {working_directory: quality}
-    fail: {working_directory: missing}
+    pass: {working_directory: quality, build_constraints: build-constraints.txt, devops_repository: pirlruc/pydevops}
+    fail: {working_directory: missing, build_constraints: build-constraints.txt, devops_repository: pirlruc/pydevops}
   python-mutation:
     github_only: [pass, fail]
     pass: {working_directory: quality, profile: mutation-pass.thresholds.yml, devops_repository: pirlruc/pydevops, concurrency_suffix: pass}
