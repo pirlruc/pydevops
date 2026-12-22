@@ -46,7 +46,7 @@ jobs:
       security-events: write
       id-token: write
       attestations: write
-    uses: pirlruc/containerdevops/.github/workflows/container-image-pipeline.yml@451d04db5207cde496fc0f8737f934a21fc9e5d5 # 6.24.1
+    uses: pirlruc/containerdevops/.github/workflows/container-image-pipeline.yml@268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
     with:
       image_name: ci-python
       release_paths: docker/ci-python/
@@ -75,7 +75,7 @@ jobs:
       # devops-ci.yml runs the shared infra lint.
       run_infra_lint: false
       tag_latest: ${{ github.event_name != 'release' || github.event.release.prerelease == false }}
-      scripts_ref: 451d04db5207cde496fc0f8737f934a21fc9e5d5 # 6.24.1
+      scripts_ref: 268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
       blocking: ${{ github.event_name != 'workflow_dispatch' || inputs.blocking }}
       publish: ${{ github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
     secrets:

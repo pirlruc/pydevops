@@ -19,7 +19,7 @@ jobs:
   ci-python:
     permissions:
       contents: read
-    uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@451d04db5207cde496fc0f8737f934a21fc9e5d5 # 6.24.1
+    uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@268d4310b59a3fb7ddfac770881d331c748767c3 # 6.25.0
     with:
       dockerhub_image: pirlruc/ci-python
       dockerhub_readme: docs/docker-hub.md

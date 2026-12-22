@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- `python-scripts.yml`: the pull-request gates of a repository of flat scripts with no package. The tools install from the caller's hash-locked requirements, and `scripts/python_scripts_gates.sh` runs ruff, mypy, interrogate, pydoclint, vulture, deptry, bandit and pytest with branch coverage. `scripts/scripts_floors.py` then checks the coverage, complexity and maintainability of each module against the caller profile, and fails closed on an empty report or a module radon did not measure (PY-TEST-002, PY-CPLX-001, PY-CPLX-002, CI-035, PDO-SCRIPTS-001).
+- `devops-ci.yml` runs `python-scripts.yml` on `fixtures/flat` (`scripts-smoke`), and fails a Dependabot pull request that changes `docker/` through `common-image-guard` (PDO-IMGGUARD-001). Both are in the required job.
+
+### Changed
+
+- Pins commondevops v6.30.0 and containerdevops 6.25.0.
+- `devops-scheduled.yml` lists the old `ci-run-*` versions of `ci-python` through containerdevops `container-registry-sweep`, weekly and without deleting (CDO-SWEEP-001).
+
 ## [3.16.0] - 2026-12-22
 
 ### Changed: stricter, can turn a caller red
