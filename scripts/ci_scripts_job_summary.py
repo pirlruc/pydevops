@@ -6,6 +6,16 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from scripts.ci_log_parse import (
+    _interrogate_actual_pct,
+    _pip_audit_summary,
+    _pylint_rating_value,
+    _pytest_coverage_pct,
+    _pytest_successful_failed,
+    _radon_cc_raw_line,
+    _radon_mi_raw_line,
+)
+
 
 def _read(name: str) -> str:
     """Return UTF-8 text for ``_ci_summary/<name>``, or empty string if missing."""
@@ -16,37 +26,6 @@ def _read(name: str) -> str:
     return p.read_text(encoding='utf-8', errors='replace')
 
 
-def _pytest_int_after(line: str, pattern: str) -> int:
-    """First capturing group from ``pattern`` on ``line``, parsed as int, else ``0``."""
-    m = re.search(pattern, line)
-    return int(m.group(1)) if m else 0
-
-
-def _passed_failed_from_summary_line(line: str) -> tuple[int, int] | None:
-    """Parse one pytest summary line into ``(passed, failed)``; ``failed`` includes errors."""
-    line = line.strip()
-    if not re.search(r'\b\d+\s+(passed|failed|error)', line):
-        return None
-
-    passed_n = _pytest_int_after(line, r'(\d+)\s+passed')
-    failed_n = _pytest_int_after(line, r'(\d+)\s+failed')
-    err_n = _pytest_int_after(line, r'(\d+)\s+errors?')
-    if passed_n == 0 and failed_n == 0 and err_n == 0:
-        return None
-
-    return passed_n, failed_n + err_n
-
-
-def _pytest_successful_failed(text: str) -> tuple[int, int] | None:
-    """From pytest's last summary line, return ``(passed_count, failed_count)``."""
-    for line in reversed(text.strip().splitlines()):
-        got = _passed_failed_from_summary_line(line)
-        if got is not None:
-            return got
-
-    return None
-
-
 def _pytest_counts_phrase(text: str) -> str:
     """``**N** successful, **M** failed`` with no duration (for the summary table)."""
     got = _pytest_successful_failed(text)
@@ -55,51 +34,6 @@ def _pytest_counts_phrase(text: str) -> str:
 
     passed, failed = got
     return f'**{passed}** successful, **{failed}** failed'
-
-
-def _pytest_coverage_pct(text: str) -> str:
-    """Return ``TOTAL`` line coverage percentage like ``95``, or empty if not found."""
-    m = re.search(r'^TOTAL\s+.*\s+(\d+)\s*%', text, re.MULTILINE)
-    return m.group(1) if m else ''
-
-
-def _pylint_rating_value(text: str) -> str:
-    """Return pylint ``X.XX`` rating substring, or empty if not found."""
-    m = re.search(r'rated at\s+([\d.]+)/10', text, re.IGNORECASE)
-    return m.group(1) if m else ''
-
-
-def _interrogate_actual_pct(text: str) -> str:
-    """Return docstring coverage percentage text (e.g. ``100.0%``), or empty."""
-    for pat in (
-        r'actual:\s*([\d.]+%)',
-        r'Passed:\s*([\d.]+%)',
-        r'([\d.]+%)\s*interrogate',
-        r'INTERROGATE.*?([\d.]+%)',
-    ):
-        m = re.search(pat, text, re.IGNORECASE)
-        if m:
-            return m.group(1)
-
-    return ''
-
-
-def _radon_cc_raw_line(text: str) -> str:
-    """Return the line containing ``Overall max CC``, or empty string."""
-    for line in text.splitlines():
-        if 'Overall max CC' in line:
-            return line.strip()
-
-    return ''
-
-
-def _radon_mi_raw_line(text: str) -> str:
-    """Return the line containing ``Minimum MI``, or empty string."""
-    for line in text.splitlines():
-        if 'Minimum MI' in line:
-            return line.strip()
-
-    return ''
 
 
 def _radon_cc_for_summary(text: str) -> str:
@@ -126,25 +60,6 @@ def _row_two_col(analysis: str, result: str) -> str:
     """One Markdown table row with pipe escaping in the result cell."""
     esc = result.replace('|', '\\|')
     return f'| {analysis} | {esc} |'
-
-
-def _pip_audit_summary(text: str) -> tuple[int, int, int, int, int, int] | None:
-    """Parse ``PIP-AUDIT SUMMARY`` line into counts."""
-    m = re.search(
-        r'PIP-AUDIT SUMMARY:\s*total=(\d+)\s+low=(\d+)\s+medium=(\d+)\s+high=(\d+)'
-        r'\s+critical=(\d+)\s+unknown=(\d+)',
-        text,
-    )
-    if not m:
-        return None
-    return (
-        int(m.group(1)),
-        int(m.group(2)),
-        int(m.group(3)),
-        int(m.group(4)),
-        int(m.group(5)),
-        int(m.group(6)),
-    )
 
 
 def _result_pip_audit(pa: str) -> str:

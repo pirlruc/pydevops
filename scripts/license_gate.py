@@ -60,24 +60,33 @@ def load_allow_list_from_thresholds(path: Path) -> list[str]:
     return parsed or []
 
 
+def _declared_license(pkg: Any) -> str | None:
+    """Return the package license expression, or None when absent or NOASSERTION."""
+    if not isinstance(pkg, dict):
+        return None
+    lic = pkg.get('licenseConcluded') or pkg.get('licenseDeclared') or ''
+    if not lic or lic == 'NOASSERTION':
+        return None
+    return str(lic)
+
+
+def _deny_hit(pkg: dict[str, Any], lic: str, deny_l: list[str]) -> str | None:
+    """Describe a package whose license matches a deny pattern, else None."""
+    matched = [d for d in deny_l if d and d in lic.lower()]
+    if not matched:
+        return None
+    pat = ', '.join(f"'{m}'" for m in matched)
+    return f'{pkg.get("name", "?")}: {lic} (matched deny pattern(s) {pat})'
+
+
 def _find_license_hits(packages: list[Any], deny_l: list[str]) -> list[str]:
     """Collect human-readable hit strings for packages matching any deny pattern."""
     hits: list[str] = []
     for pkg in packages:
-        if not isinstance(pkg, dict):
-            continue
-
-        lic = pkg.get('licenseConcluded') or pkg.get('licenseDeclared') or ''
-        if not lic or lic == 'NOASSERTION':
-            continue
-
-        lics = str(lic).lower()
-        matched = [d for d in deny_l if d and d in lics]
-        if matched:
-            name = pkg.get('name', '?')
-            pat = ', '.join(f"'{m}'" for m in matched)
-            hits.append(f'{name}: {lic} (matched deny pattern(s) {pat})')
-
+        lic = _declared_license(pkg)
+        hit = _deny_hit(pkg, lic, deny_l) if lic else None
+        if hit:
+            hits.append(hit)
     return hits
 
 
@@ -85,16 +94,9 @@ def _find_allow_misses(packages: list[Any], allow_l: list[str]) -> list[str]:
     """Collect packages whose license matches no allow-list pattern."""
     misses: list[str] = []
     for pkg in packages:
-        if not isinstance(pkg, dict):
-            continue
-        lic = pkg.get('licenseConcluded') or pkg.get('licenseDeclared') or ''
-        if not lic or lic == 'NOASSERTION':
-            continue
-        lics = str(lic).lower()
-        if any(a and a in lics for a in allow_l):
-            continue
-        name = pkg.get('name', '?')
-        misses.append(f'{name}: {lic} (not on license_allow_list)')
+        lic = _declared_license(pkg)
+        if lic and not any(a and a in lic.lower() for a in allow_l):
+            misses.append(f'{pkg.get("name", "?")}: {lic} (not on license_allow_list)')
     return misses
 
 
@@ -155,24 +157,24 @@ def main() -> int:
     packages = data.get('packages', [])
     if not isinstance(packages, list):
         packages = []
+    return _check_packages(packages, deny_l, allow_l)
 
+
+def _print_findings(title: str, findings: list[str]) -> None:
+    """Print a titled bullet list to stderr."""
+    print(title, file=sys.stderr)
+    for finding in findings:
+        print(f'  - {finding}', file=sys.stderr)
+
+
+def _check_packages(packages: list[Any], deny_l: list[str], allow_l: list[str]) -> int:
+    """Return 1 when a package is denied or off the allow list, else 0."""
     hits = _find_license_hits(packages, deny_l)
     if hits:
-        print('Denied licenses detected in SPDX SBOM:', file=sys.stderr)
-        for h in hits:
-            print(f'  - {h}', file=sys.stderr)
+        _print_findings('Denied licenses detected in SPDX SBOM:', hits)
         return 1
-
-    if allow_l:
-        misses = _find_allow_misses(packages, allow_l)
-        if misses:
-            print('Licenses not on SC-LIC-001 allow-list:', file=sys.stderr)
-            for h in misses:
-                print(f'  - {h}', file=sys.stderr)
-            return 1
-
+    misses = _find_allow_misses(packages, allow_l) if allow_l else []
+    if misses:
+        _print_findings('Licenses not on SC-LIC-001 allow-list:', misses)
+        return 1
     return 0
-
-
-if __name__ == '__main__':
-    raise SystemExit(main())  # pragma: no cover

@@ -5,74 +5,71 @@ from __future__ import annotations
 from typing import Any
 
 
-def _snippet_text_from_physical_location(pl: dict[str, Any]) -> str:
-    """Return trimmed `region.snippet.text` from a SARIF physical location object."""
-    region = pl.get('region')
-    if not isinstance(region, dict):
-        return ''
-    sn = region.get('snippet')
-    if not isinstance(sn, dict):
-        return ''
-    t = sn.get('text')
-    return t.strip() if isinstance(t, str) and t.strip() else ''
-
-
 def _snippet_from_one_location(loc: object) -> str:
-    """Extract snippet text from one SARIF location object."""
-    if not isinstance(loc, dict):
-        return ''
-    pl = loc.get('physicalLocation')
-    if not isinstance(pl, dict):
-        return ''
-    return _snippet_text_from_physical_location(pl)
-
-
-def _first_snippet_among_locations(locs: list[Any]) -> str:
-    """Return the first non-empty snippet found in SARIF locations."""
-    for loc in locs:
-        got = _snippet_from_one_location(loc)
-        if got:
-            return got
-    return ''
+    """Extract trimmed ``physicalLocation.region.snippet.text`` from one SARIF location."""
+    node: object = loc
+    for key in ('physicalLocation', 'region', 'snippet'):
+        node = node.get(key) if isinstance(node, dict) else None
+    text = node.get('text') if isinstance(node, dict) else None
+    return text.strip() if isinstance(text, str) else ''
 
 
 def snippet_from_sarif_result(res: dict[str, Any]) -> str:
     """First non-empty ``locations[].physicalLocation`` snippet text."""
     locs = res.get('locations')
-    if not isinstance(locs, list):
-        return ''
-    return _first_snippet_among_locations(locs)
+    snippets = (_snippet_from_one_location(loc) for loc in locs) if isinstance(locs, list) else ()
+    return next((text for text in snippets if text), '')
+
+
+_PROVENANCE_KEYS = ('repositoryUri', 'repositoryURL', 'uri', 'url', 'repositoryUrl')
+_PROPERTY_KEYS = ('repositoryUri', 'repository', 'repo', 'repositoryURL')
+
+
+def _first_text(mapping: dict[str, Any], keys: tuple[str, ...]) -> str | None:
+    """Return the first non-blank string value among ``keys``, stripped."""
+    for key in keys:
+        val = mapping.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    return None
+
+
+def _first_text_in_items(items: object, keys: tuple[str, ...]) -> str | None:
+    """Return the first non-blank string under ``keys`` in a list of objects."""
+    if not isinstance(items, list):
+        return None
+    for item in items:
+        if isinstance(item, dict) and (got := _first_text(item, keys)):
+            return got
+    return None
+
+
+def _uri_from_provenance(run: dict[str, Any]) -> str | None:
+    """Repository URI from ``versionControlProvenance`` entries."""
+    return _first_text_in_items(run.get('versionControlProvenance'), _PROVENANCE_KEYS)
+
+
+def _uri_from_properties(run: dict[str, Any]) -> str | None:
+    """Repository URI from the run ``properties`` object."""
+    props = run.get('properties')
+    return _first_text(props, _PROPERTY_KEYS) if isinstance(props, dict) else None
+
+
+def _uri_from_invocations(run: dict[str, Any]) -> str | None:
+    """Repository URI from an invocation ``workingDirectory`` object."""
+    inv = run.get('invocations')
+    if not isinstance(inv, list):
+        return None
+    dirs = [i.get('workingDirectory') for i in inv if isinstance(i, dict)]
+    return _first_text_in_items(dirs, ('uri',))
 
 
 def repo_uri_from_sarif_run(run: dict[str, Any]) -> str | None:
     """Best-effort repository URI embedded in Scorecard SARIF."""
-    vcp = run.get('versionControlProvenance')
-    if isinstance(vcp, list):
-        for item in vcp:
-            if not isinstance(item, dict):
-                continue
-            for key in ('repositoryUri', 'repositoryURL', 'uri', 'url', 'repositoryUrl'):
-                val = item.get(key)
-                if isinstance(val, str) and val.strip():
-                    return val.strip()
-
-    props = run.get('properties')
-    if isinstance(props, dict):
-        for key in ('repositoryUri', 'repository', 'repo', 'repositoryURL'):
-            val = props.get(key)
-            if isinstance(val, str) and val.strip():
-                return val.strip()
-
-    inv = run.get('invocations')
-    if isinstance(inv, list):
-        for item in inv:
-            if not isinstance(item, dict):
-                continue
-            wc = item.get('workingDirectory')
-            if isinstance(wc, dict):
-                uri = wc.get('uri')
-                if isinstance(uri, str) and uri.strip():
-                    return uri.strip()
+    for finder in (_uri_from_provenance, _uri_from_properties, _uri_from_invocations):
+        got = finder(run)
+        if got:
+            return got
     return None
 
 

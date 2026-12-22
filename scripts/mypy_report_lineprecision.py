@@ -18,14 +18,10 @@ def _read_report_lines(path: Path) -> list[str]:
     return path.read_text(encoding='utf-8', errors='replace').splitlines()
 
 
-def _skip_noise_line(line: str) -> bool:
-    """True when line is header/separator noise."""
-    return not line or line.startswith('-') or line.lower().startswith('name ')
-
-
-def _counts_from_seven_tokens(parts: list[str]) -> tuple[int, int, int] | None:
-    """Parse one lineprecision row into (lines, precise, imprecise)."""
-    if len(parts) != 7:
+def _row_triplet(line: str) -> tuple[int, int, int] | None:
+    """Parse one data row into (lines, precise, imprecise); headers and noise give None."""
+    parts = line.split()
+    if not parts or parts[0].startswith('-') or parts[0].lower() == 'name' or len(parts) != 7:
         return None
     try:
         return int(parts[1]), int(parts[2]), int(parts[3])
@@ -33,44 +29,19 @@ def _counts_from_seven_tokens(parts: list[str]) -> tuple[int, int, int] | None:
         return None
 
 
-def _row_triplet(line: str) -> tuple[int, int, int] | None:
-    """Return parsed metrics for one non-noise lineprecision row."""
-    if _skip_noise_line(line):
-        return None
-    return _counts_from_seven_tokens(line.split())
-
-
 def _totals_from_total_line(lines: list[str]) -> tuple[int, int, int] | None:
-    """Parse metrics from trailing Total row when available."""
+    """Parse metrics from the trailing Total row when available."""
     for raw in reversed(lines):
-        m = _RE_LINEPRECISION_TOTAL.match(raw.strip())
-        if not m:
-            continue
-        try:
+        if m := _RE_LINEPRECISION_TOTAL.match(raw.strip()):
             return int(m.group(1)), int(m.group(2)), int(m.group(3))
-        except ValueError:
-            return None
     return None
 
 
 def _totals_from_rows(lines: list[str]) -> tuple[int, int, int] | None:
-    """Aggregate metrics from per-module rows when Total row is absent."""
-    total_lines = 0
-    precise = 0
-    imprecise = 0
-    saw_data = False
-    for raw in lines:
-        trip = _row_triplet(raw.strip())
-        if trip is None:
-            continue
-        ln, pr, imp = trip
-        total_lines += ln
-        precise += pr
-        imprecise += imp
-        saw_data = True
-    if not saw_data or total_lines <= 0:
-        return None
-    return total_lines, precise, imprecise
+    """Aggregate metrics from per-module rows when the Total row is absent."""
+    rows = [trip for raw in lines if (trip := _row_triplet(raw.strip())) is not None]
+    total, precise, imprecise = (sum(r[i] for r in rows) for i in range(3))
+    return (total, precise, imprecise) if total > 0 else None
 
 
 def mypy_lineprecision_totals(root: Path) -> tuple[int, int, int] | None:

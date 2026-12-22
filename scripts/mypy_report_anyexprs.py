@@ -21,57 +21,31 @@ def _read_report_lines(path: Path) -> list[str]:
 def _totals_from_total_line(lines: list[str]) -> tuple[int, int, float] | None:
     """Parse the trailing Total row when present."""
     for raw in reversed(lines):
-        m = _RE_ANY_EXPRS_TOTAL.match(raw.strip())
-        if not m:
-            continue
-        try:
-            anys = int(m.group(1))
-            exprs = int(m.group(2))
-        except ValueError:
-            return None
-        cov = parse_float_or_none(m.group(3))
-        if cov is None:
-            return None
-        return anys, exprs, cov
+        if m := _RE_ANY_EXPRS_TOTAL.match(raw.strip()):
+            cov = parse_float_or_none(m.group(3))
+            return None if cov is None else (int(m.group(1)), int(m.group(2)), cov)
     return None
 
 
-def _row_counts(line: str) -> tuple[int, int] | None:
-    """Parse one module row into (any_count, expr_count)."""
-    m = _RE_ANY_EXPRS_ROW.match(line.strip())
-    if not m or m.group(1).lower() == 'total':
-        return None
-    try:
-        return int(m.group(2)), int(m.group(3))
-    except ValueError:
-        return None
-
-
 def _row_pair(line: str) -> tuple[int, int] | None:
-    """Skip headers/separators and parse one any-exprs data row."""
+    """Parse one any-exprs data row into (any_count, expr_count); noise gives None."""
     stripped = line.strip()
     if not stripped or stripped.startswith('-') or stripped.lower().startswith('name '):
         return None
-    return _row_counts(stripped)
+    m = _RE_ANY_EXPRS_ROW.match(stripped)
+    if not m or m.group(1).lower() == 'total':
+        return None
+    return int(m.group(2)), int(m.group(3))
 
 
 def _totals_from_rows(lines: list[str]) -> tuple[int, int, float] | None:
     """Aggregate rows and recompute coverage when Total row is absent."""
-    anys = 0
-    exprs = 0
-    saw_data = False
-    for raw in lines:
-        pair = _row_pair(raw)
-        if pair is None:
-            continue
-        a_part, e_part = pair
-        anys += a_part
-        exprs += e_part
-        saw_data = True
-    if not saw_data or exprs <= 0:
+    pairs = [pair for raw in lines if (pair := _row_pair(raw)) is not None]
+    anys = sum(a for a, _ in pairs)
+    exprs = sum(e for _, e in pairs)
+    if not pairs or exprs <= 0:
         return None
-    cov = 100.0 * float(exprs - anys) / float(exprs)
-    return anys, exprs, cov
+    return anys, exprs, 100.0 * float(exprs - anys) / float(exprs)
 
 
 def mypy_any_exprs_totals(root: Path) -> tuple[int, int, float] | None:

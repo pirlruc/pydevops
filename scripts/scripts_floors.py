@@ -256,12 +256,16 @@ def report_problems(
         f'PY-TEST-002: {name} is authored but the coverage report does not measure it'
         for name in sorted({module_key(path) for path in authored if path.strip()} - measured)
     )
-    for name, data in sorted(files.items()):
-        if 'num_branches' not in data['summary']:
-            found.append(
-                f'{name}: the coverage report has no branch data; run it with branch = true'
-            )
-    return found
+    return found + _branchless(files)
+
+
+def _branchless(files: dict[str, Any]) -> list[str]:
+    """Report one message per module whose coverage data lacks branch counts."""
+    return [
+        f'{name}: the coverage report has no branch data; run it with branch = true'
+        for name, data in sorted(files.items())
+        if 'num_branches' not in data['summary']
+    ]
 
 
 def report_failures(

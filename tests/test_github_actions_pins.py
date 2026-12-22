@@ -7,15 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from scripts.github_actions_pins import (
-    _apply_file,
-    _check_file,
-    _load_pins,
-    _run_apply,
-    _run_check,
-    _uses_spec_drift,
-    _yaml_files,
-)
+from scripts.github_actions_pins import _apply_file, _load_pins, _run_apply, _yaml_files
+from scripts.github_actions_pins_drift import _check_file, _run_check, _uses_spec_drift
 
 
 def test_uses_spec_drift_skips_local() -> None:

@@ -8,16 +8,18 @@ from pathlib import Path
 import pytest
 
 from scripts import ci_scripts_job_summary
-from scripts.ci_scripts_job_summary import (
-    build_summary,
+from scripts.ci_log_parse import (
     _interrogate_actual_pct,
-    _log_tail_fence,
     _passed_failed_from_summary_line,
     _pip_audit_summary,
     _pylint_rating_value,
     _pytest_coverage_pct,
-    _pytest_counts_phrase,
     _pytest_successful_failed,
+)
+from scripts.ci_scripts_job_summary import (
+    build_summary,
+    _log_tail_fence,
+    _pytest_counts_phrase,
     _radon_cc_for_summary,
     _radon_mi_for_summary,
     _read,
