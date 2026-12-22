@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-22
+
 ### Breaking: a caller changes its call
 
 - `python-release.yml` now needs `build_constraints` (a hash-locked build backend file, as in `python-package.yml`) and, for callers other than `pirlruc/pydevops`, `devops_repository` and `devops_ref` with the CI-034 guard. It pins uv to `uv-version.txt`, builds with `--require-hashes`, installs cyclonedx-bom from `.github/dependencies/cyclonedx/requirements.txt` with hashes, reads the SBOM from the `uv sync` environment, and runs harden-runner (CI-039, PDO-GATEREAD-001).
