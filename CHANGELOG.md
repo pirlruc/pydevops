@@ -19,6 +19,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- `scripts/gate-aggregate.sh` fails on a cancelled step. Only a skipped step is no finding; a cancelled one never finished its check (CI-035, PDO-AGGCANCEL-001).
 - Artifacts of `python-mutation.yml`, `python-scripts.yml` and `python-package.yml` are kept 1 day, not 7 (CI-041, PDO-GATEREAD-001).
 - `python-scripts.yml` treats `conftest.py` and `*_test.py` as test code, so vulture no longer flags pytest fixtures (PY-QUAL-003, PDO-GATEREAD-001).
 - The pip-audit step of `devops-ci.yml` fails on any finding. It counted only medium, high and critical, but pip-audit reports no severity, so it never failed (PY-SEC-004, PDO-GATEREAD-001).
