@@ -62,7 +62,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 | mypy | 2.3.1 |
 | locust | 2.46.5 |
 | zizmor | `==1.30.1` |
-| jscpd | 5.3.2 (`--format python`, JSON `statistics.total.percentage`) |
+| jscpd | 5.4.3 (`--format python`, JSON `statistics.total.percentage`) |
 | semgrep | **1.177.0** (Dependabot #152 folded into the 2.0.0 handoff) |
 | mutmut | `==3.10.0` in the `mutation` group of `uv.lock`. `python-mutation.yml` runs it from the project environment |
 | harden-runner | 2.21.1 |
@@ -132,7 +132,7 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
   `invalid or unauthorized changes` opening the 5.2.0 → 5.3.2 pull request.
   That pin is now 5.3.2 in-tree. 5.3.3 stays inside the 7-day cooldown.
 - Run the commondevops caller harness on the release branch before the tag. The local runner leaves out jobs with harden-runner and the harness `github_only` cases, so 4.0.0 shipped a `python-release.yml` step that ran in the caller's `working_directory` before the checkout (fixed in 4.0.1, `tests/test_steps_before_checkout.py`).
-- The Dependabot npm job for `.github/dependencies/jscpd` still fails with HTTP 400 `invalid or unauthorized changes` (5.3.2 to 5.4.3). See PDO-JSCPDBUMP-001.
+- The Dependabot npm job for `.github/dependencies/jscpd` failed with HTTP 400 `invalid or unauthorized changes` on the 5.3.2 to 5.4.3 update. 4.0.2 bumps both jscpd pins to 5.4.3 by hand; the structure test checks the version. Watch the next run (5.4.4 leaves the cooldown on 2026-12-24); PDO-JSCPDBUMP-001 stays open until it succeeds or is reported.
 - Do not re-add Dependabot `docker` for `.github/dependencies/gitleaks` — the
   real pin is `version.txt` + checksum; docker 400'd.
 - `dorny/paths-filter` on `devops-ci.yml` needs `fetch-depth: 0` (shallow checkout
