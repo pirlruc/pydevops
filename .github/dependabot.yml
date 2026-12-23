@@ -42,8 +42,11 @@ updates:
 # and a real update is rejected as unauthorized changes (SC-DEP-005).
 # Attaching it to pip fails graph updates with unexpected_external_code
 # (reject-external-code). Leave pip off.
+  # "/" covers the workflows only. A composite action needs its own folder.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     patterns: ["*"]
     multi-ecosystem-group: all-dependencies
     registries:
