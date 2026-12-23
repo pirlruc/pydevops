@@ -1,7 +1,7 @@
 ---
 # Weekly security and maintenance. The commondevops orchestrator runs secrets,
 # supply chain, Scorecard, token audit, and the rescans of the newest released
-# ci-python images (CI-029). Mutation testing and the Python EOL watch are local.
+# ci-python images (CI-029). Mutation testing is local.
 # Thursday 06:17 UTC after commondevops Mon / containerdevops Tue / cppdevops Wed (PDO-WF-001).
 name: DevOps scheduled
 on:
@@ -20,9 +20,9 @@ jobs:
       packages: read
       security-events: write
       id-token: write
-    uses: pirlruc/commondevops/.github/workflows/devops-security-orchestrator.yml@080d079a8e18be2ee4fb617e5204cc9a5368a6e1 # v6.31.0
+    uses: pirlruc/commondevops/.github/workflows/devops-security-orchestrator.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
     with:
-      scripts_ref: 080d079a8e18be2ee4fb617e5204cc9a5368a6e1 # v6.31.0
+      scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
       rescans: |
         [
           {"release_image":"ghcr.io/pirlruc/ci-python","pkg_types":"library","ignorefile":"docker/ci-python/.trivyignore.yaml","results_artifact":"published-ci-python-scan","sarif_category":"trivy-ci-python","blocking":true,"verify_signature":true},
@@ -42,10 +42,10 @@ jobs:
   registry:
     permissions:
       packages: write
-    uses: pirlruc/containerdevops/.github/workflows/container-registry-sweep.yml@3c61eb4aecb95e65638d79f125a109e4bfba20b9 # 6.26.0
+    uses: pirlruc/containerdevops/.github/workflows/container-registry-sweep.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
     with:
       package: ci-python
-      scripts_ref: 3c61eb4aecb95e65638d79f125a109e4bfba20b9 # 6.26.0
+      scripts_ref: ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
 
   scheduled-mutmut:
     name: Scheduled — mutation testing (Mutmut)
@@ -57,6 +57,17 @@ jobs:
       profile: scripts/python.profile.thresholds.yml
       # This repository is stricter than the org floor.
       min_score: '85'
+  # The same workflow with a database, on the fixture whose tests need one
+  # (PDO-MUTDB-001).
+  scheduled-mutmut-database:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/python-mutation.yml
+    with:
+      working_directory: fixtures/database
+      profile: mutation.thresholds.yml
+      test_compose_file: compose.yaml
+      concurrency_suffix: database
   # pip-audit and the mutation score of the flat-script fixture, through the
   # scheduled mode of python-scripts.yml (PDO-SCRIPTS-001).
   scheduled-scripts:
@@ -71,111 +82,31 @@ jobs:
       devops_repository: pirlruc/pydevops
       devops_ref: ${{ github.sha }}
       concurrency_suffix: scheduled-scripts
+
+  # One issue for each Python version and image base within 90 days of its end of life (PDO-EOL-001).
   scheduled-eol:
-    name: Scheduled — Python EOL watch
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: python
+            file: .github/config/python-support-versions.json
+            pattern: '"(3\.\d+)"'
+          - product: debian
+            file: docker/ci-python/Dockerfile
+            pattern: '-debian(\d+)-dev'
+          - product: alpine-linux
+            file: docker/ci-python/Dockerfile.alpine
+            pattern: '-alpine(3\.\d+)'
+          - product: nodejs
+            file: docker/ci-python/Dockerfile
+            pattern: 'dhi\.io/node:(\d+)-'
     permissions:
       contents: read
       issues: write
-    steps:
-      - name: Check out policy configuration
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: eol
-        name: Open or skip EOL tracking issues
-        continue-on-error: true
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const fs = require('fs');
-            const policy = JSON.parse(
-              fs.readFileSync('.github/config/python-support-versions.json', 'utf8'),
-            );
-            const versions = policy.interpreter_versions;
-            if (!Array.isArray(versions) || versions.length === 0) {
-              core.setFailed('interpreter_versions missing in python-support-versions.json');
-              return;
-            }
-            const res = await fetch('https://endoflife.date/api/python.json');
-            if (!res.ok) {
-              core.setFailed(`endoflife.date HTTP ${res.status}`);
-              return;
-            }
-            /** @type {Array<{cycle:string,eol:string|boolean,support?:string|boolean}>} */
-            const table = await res.json();
-            const today = new Date();
-            const msPerDay = 86400000;
-            const { owner, repo } = context.repo;
-            const listOpen = async (titlePrefix) => {
-              const { data } = await github.rest.issues.listForRepo({
-                owner,
-                repo,
-                state: 'open',
-                per_page: 100,
-              });
-              return data.filter((i) => i.title.startsWith(titlePrefix));
-            };
-            const pastIssues = await listOpen('[Python EOL]');
-            const warnIssues = await listOpen('[Python EOL warning]');
-            for (const v of versions) {
-              const row = table.find((x) => x.cycle === v);
-              if (!row) {
-                core.warning(`No endoflife.date entry for Python ${v}`);
-                continue;
-              }
-              if (row.eol === false) {
-                continue;
-              }
-              const eol = new Date(row.eol);
-              if (Number.isNaN(eol.getTime())) {
-                core.warning(`Bad EOL date for Python ${v}: ${row.eol}`);
-                continue;
-              }
-              const daysToEol = Math.ceil((eol.getTime() - today.getTime()) / msPerDay);
-              if (today > eol) {
-                const title = `[Python EOL] Interpreter ${v} is past end-of-life (${row.eol})`;
-                if (pastIssues.some((i) => i.title === title)) {
-                  continue;
-                }
-                await github.rest.issues.create({
-                  owner,
-                  repo,
-                  title,
-                  body:
-                    `Python **${v}** is past its published EOL date (**${row.eol}**) per [endoflife.date](https://endoflife.date/python).\n\n` +
-                    `**Next steps:** raise \`requires-python\` in \`pyproject.toml\`, bump defaults in \`python-quality.yml\` and \`.github/config/python-support-versions.json\`, run \`uv lock\`, and adjust caller workflows.\n\n` +
-                    '_This issue was opened by `devops-scheduled.yml`._',
-                });
-                core.info(`Created EOL issue for Python ${v}`);
-                continue;
-              }
-              if (daysToEol <= 90 && daysToEol >= 0) {
-                const title = `[Python EOL warning] Interpreter ${v} reaches EOL on ${row.eol}`;
-                if (warnIssues.some((i) => i.title === title)) {
-                  continue;
-                }
-                await github.rest.issues.create({
-                  owner,
-                  repo,
-                  title,
-                  body:
-                    `Python **${v}** reaches community EOL on **${row.eol}** (about **${daysToEol}** days from now) per [endoflife.date](https://endoflife.date/python).\n\n` +
-                    `Plan an upgrade of \`requires-python\`, workflow defaults, and \`.github/config/python-support-versions.json\` before that date.\n\n` +
-                    '_This issue was opened by `devops-scheduled.yml`._',
-                });
-                core.info(`Created EOL warning issue for Python ${v}`);
-              }
-            }
-      - name: Gate — EOL watch job
-        if: always()
-        env:
-          EOL_OUTCOME: ${{ steps.eol.outcome }}
-        run: |-
-          set -euo pipefail
-          if [ "${EOL_OUTCOME}" != "success" ]; then
-            echo "::error::Python EOL watch step did not succeed."
-            exit 1
-          fi
-          echo "EOL watch job passed."
+    uses: pirlruc/commondevops/.github/workflows/common-eol-watch.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
+    with:
+      product: ${{ matrix.product }}
+      versions_file: ${{ matrix.file }}
+      versions_pattern: ${{ matrix.pattern }}
+      concurrency_suffix: ${{ matrix.product }}

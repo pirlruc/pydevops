@@ -3,15 +3,15 @@
 **Repository purpose:** Reusable GitHub Actions (“Quality-as-a-Service”) and Python scripts for
 Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.md).
 
-## Branch / pins (2026-12-22)
+## Branch / pins (2026-12-23)
 
 | Item | Value |
 |------|-------|
-| Branch | `main`. Latest release **3.17.0**. The repo is public. |
+| Branch | `main`. Latest release **4.1.0**. The repo is public. |
 | `docs/guardrails` | tag **1.23.0** → `dbf920f7bdf22f763221895a05be995aa1bb6bc5` |
 | `.github/scaffold` | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
-| commondevops caller pin | v6.31.0 `080d079a8e18be2ee4fb617e5204cc9a5368a6e1`, one pin in every workflow (CI-034). `ops-repo-ci` runs `check_rescan_parity` |
-| containerdevops caller pin | **6.26.0** `3c61eb4aecb95e65638d79f125a109e4bfba20b9` in `ci-python-image.yml` (container-image-pipeline), `hub-description.yml` and the registry sweep |
+| commondevops caller pin | v6.33.0 `f7932e71ccde0323e83423dc58a2633d8d1a6341`, one pin in every workflow (CI-034). `ops-repo-ci` runs `check_rescan_parity` and `check_vendored_copies` |
+| containerdevops caller pin | **6.27.0** `ddad4e921bbc52089d9b18ca6f1886cf6a3065ef` in `ci-python-image.yml` (container-image-pipeline), `hub-description.yml` and the registry sweep |
 | ci-python in `python-quality.yml` | `4.0.2` linux/amd64 `sha256:92eca37f…` (ships vulture 2.16 and jscpd 5.4.3; one uid and gid 1000 entry), signed by the containerdevops pipeline. `ops-repo-ci` fails when a pin is not the newest release digest (`check_published_digests`). The rescans read the newest release and verify its signature |
 | Package version | **3.0.1** (`pyproject.toml`, not the release version) |
 
@@ -143,19 +143,22 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 - `.semgrepignore` excludes submodule trees so `common-secrets-sast` `--config auto`
   does not flag companion-repo Dependabot.
 
+*Last updated: 2026-12-23 — 4.1.0: database for python-mutation, shared end-of-life watch, Dependabot reads composite actions, commondevops v6.33.0; next: jscpd 5.4.4 (PDO-JSCPDBUMP-001), SC-TRIAGE-001 by 2027-01-05.*
+
 ## Suggested next work
 
 0. PDO-TOOLS-001-T5 (`type_checker`, basedpyright) is parked until guardrails GR-PYMEASURE-001 (pirlruc/guardrails#892) names the measures basedpyright stands in for. The mypy type-coverage and imprecision rows apply at every tier, not only High, and basedpyright reports neither, so offering it now lowers a gate. The design (own uv group, `basedpyright_report.py`, a smoke job) needs no image change when it resumes.
 1. The documentation repositories replace their copied gates, floors, audit and mutation scripts with `python-scripts.yml` (one adoption issue each). The harness takes one pass/fail pair per workflow, so it covers the gates mode; `devops-scheduled.yml` covers the scheduled mode on the fixture.
-2. The ci-python structure test checks vulture, the jscpd version (4.0.2) and one id-1000 account entry (3.18.0).
-3. Callers move to the newest release (PYDEVOPS-001 is filed in the twelve callers and names 3.15.0). 3.19.0 is planned as stricter (ruff format gate, caller ruff selection kept, strict mypy by default). `devops_ref` must be a full SHA or an `X.Y.Z` tag. Do not cut a second GitHub Release for the digest write-back. Do not move `3.2.3` through `3.3.0`.
-4. braces `GHSA-vfj7-8cjw-p6xm` is ignored through 2027-01-31. There is no
+2. `python-mutation.yml` takes the Compose inputs of `python-quality.yml` (PDO-MUTDB-001). Callers with a database can drop their own mutation job.
+3. The ci-python structure test checks vulture, the jscpd version (4.0.2) and one id-1000 account entry (3.18.0).
+4. Callers move to the newest release (PYDEVOPS-001 is filed in the twelve callers and names 3.15.0). 4.0.0 is stricter: ruff format gate, caller ruff selection kept, strict mypy by default. `devops_ref` must be a full SHA or an `X.Y.Z` tag. Do not cut a second GitHub Release for the digest write-back. Do not move `3.2.3` through `3.3.0`.
+5. braces `GHSA-vfj7-8cjw-p6xm` is ignored through 2027-01-31. There is no
    upstream fix in jscpd 4.0.5 / braces 3.0.3.
-5. PyPI publish stays `workflow_dispatch`.
-6. PDO-PRIV-001 is done. The four `ghcr.io/pirlruc` jobs in `python-quality.yml`
+6. PyPI publish stays `workflow_dispatch`.
+7. PDO-PRIV-001 is done. The four `ghcr.io/pirlruc` jobs in `python-quality.yml`
    set `packages: read` and `container.credentials`.
-7. PDO-VENV-001: `python-quality` static analysis scans `.venv` and hits the 45 minute job limit. Exclude it in `scripts/ci_run_quality.sh` before callers switch off the host gate.
-8. Hub Overview for `pirlruc/ci-python` is `workflow_dispatch` on
+8. PDO-VENV-001: `python-quality` static analysis scans `.venv` and hits the 45 minute job limit. Exclude it in `scripts/ci_run_quality.sh` before callers switch off the host gate.
+9. Hub Overview for `pirlruc/ci-python` is `workflow_dispatch` on
    `.github/workflows/hub-description.yml`. It calls
    [container-hub-description](https://github.com/pirlruc/containerdevops/blob/6.3.0/.github/workflows/container-hub-description.yml)
    and does not republish the image.

@@ -5,6 +5,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-23
+
+### Added
+
+- `python-mutation.yml` takes `test_compose_file` and `test_compose_services`, with the meaning they have in `python-quality.yml`, for a caller whose tests need a database. `fixtures/database` runs it each week (PDO-MUTDB-001).
+- The weekly end-of-life watch also reads the Debian, Alpine and Node bases of ci-python (PDO-EOL-001).
+
+### Changed
+
+- The end-of-life watch calls commondevops `common-eol-watch` instead of an inline script. A version that endoflife.date does not know now fails the job. Before, it was only a warning (CI-035).
+- setup-uv 10.4.2, setup-node 7.2.0, setup-python 7.1.0 and upload-artifact 7.0.2 in every workflow, composite action and example. Dependabot now also reads the composite actions (PDO-ACTIONDIR-001).
+- Pins commondevops v6.33.0 and containerdevops 6.27.0. The seven files of the suppression checker are the copies of that release, and `check_vendored_copies` compares them on each pull request.
+
 ## [4.0.3] - 2026-12-23
 
 ### Changed

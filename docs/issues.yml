@@ -1941,6 +1941,137 @@ milestones:
             verification:
               - sh scripts/check-ci-local.sh and scripts/check-container-local.sh pass; the image structure test reads the new jscpd version
 
+      - id: PDO-MUTDB-001
+        status: done
+        title: Let python-mutation start the test database that the tests need
+        decision: In the context of scheduled mutation testing for services whose tests need a database,
+          facing a python-mutation workflow that has no way to start a service while python-quality
+          already accepts a test Compose file, we decided to give python-mutation the same test_compose_file
+          and test_compose_services inputs, to achieve one shared mutation gate for database-backed
+          services, accepting a Docker socket in that job.
+        overview:
+          problem: python-mutation.yml runs mutmut from the project environment, but it cannot start
+            Postgres or any other service. A caller whose test suite needs a database keeps its own
+            scheduled job with a service container, a hand-written score parser, and its own checkout
+            of the guardrails profile. Those copies drift from the shared gate.
+          goal: A database-backed caller runs python-mutation with the same Compose inputs as python-quality,
+            and the score and floor come from the shared workflow.
+        acceptance_criteria:
+          - python-mutation.yml accepts test_compose_file and test_compose_services with the same
+            meaning and defaults as python-quality.yml
+          - The services are healthy before mutmut starts, and they are removed after the job, also
+            on failure
+          - A fixture whose tests need Postgres passes, and the same fixture without the inputs fails
+          - The inputs are documented in docs/workflows.md
+        guardrail_refs:
+          - PY-TEST-005
+          - CI-034
+          - CI-035
+        tasks:
+          - id: PDO-MUTDB-001-T1
+            status: done
+            title: Add the test Compose inputs to python-mutation with a database fixture
+            instructions:
+              files:
+                - .github/workflows/python-mutation.yml
+                - docs/workflows.md
+            verification:
+              - A scheduled run on the database fixture reports a mutation score
+              - The fixture fails without the inputs
+      - id: PDO-ACTIONDIR-001
+        status: done
+        title: Let Dependabot update the actions of composite actions
+        decision: In the context of action pins that Dependabot moves each month, facing composite
+          actions that it never reads because the root entry covers the workflows only, we decided
+          to list the composite action folders in the same entry and move the old pins, to achieve
+          one version of each action in the repository, accepting a larger monthly pull request.
+        overview:
+          problem: The composite actions and github-actions-pins.json named setup-uv 8.0.0 and an
+            older setup-node and upload-artifact while newer releases were out. The github-actions
+            entry read "/" only.
+          goal: Every action pin in workflows, composite actions and examples is current, and Dependabot
+            reads all of them.
+        acceptance_criteria:
+          - The github-actions entry lists / and /.github/actions/*
+          - github_actions_pins --check passes with the new pins
+        guardrail_refs:
+          - SC-DEP-001
+          - CI-024
+        tasks:
+          - id: PDO-ACTIONDIR-001-T1
+            status: done
+            title: Add the folders and move the pins
+            instructions:
+              files:
+                - .github/dependabot.yml
+                - .github/actions/
+                - .github/dependencies/github-actions-pins.json
+            verification:
+              - The local CI passes
+      - id: PDO-EOL-001
+        status: done
+        title: Use the shared end-of-life watch for Python and the image bases
+        decision: In the context of the weekly end-of-life watch, facing 90 lines of inline JavaScript
+          that only warned about a version it did not know and that covered Python only, we decided
+          to call common-eol-watch for Python, Node, Debian and Alpine, to achieve one tested implementation
+          that fails on an unknown version, accepting that old issues with the previous titles are
+          closed by hand.
+        overview:
+          problem: The inline script of devops-scheduled.yml skipped a version without an entry, so
+            a typing error looked like a supported version (CI-035). It did not read the bases of
+            the ci-python image.
+          goal: The weekly run opens one issue for each version or base within 90 days of its end
+            of life, and closes it after the move.
+        acceptance_criteria:
+          - devops-scheduled.yml has no inline end-of-life script
+          - Python, Debian, Alpine and Node are read from the files that pin them
+        guardrail_refs:
+          - CI-029
+          - CI-035
+        tasks:
+          - id: PDO-EOL-001-T1
+            status: done
+            title: Replace the inline script with common-eol-watch
+            instructions:
+              files:
+                - .github/workflows/devops-scheduled.yml
+                - docs/workflows.md
+            verification:
+              - A dry run prints the end of life of each version
+      - id: PDO-MUTSHARD-001
+        status: open
+        title: Let python-mutation split a large package into shards with one score
+        decision: In the context of weekly mutation testing for a service with thousands of mutants,
+          facing one job with a limit of 60 minutes and a floor per call, we decided to propose a
+          shards input that runs one job per name pattern and one gate over the added counts, to achieve
+          the shared gate for a large service, accepting a matrix job and an artifact per shard.
+        overview:
+          problem: One caller has about 5,500 mutants, and its tests share a database, so mutmut runs
+            one child. It splits the run into 12 jobs by module pattern and adds the counts in a gate
+            job of its own. Two calls of python-mutation cannot do that, because each call applies
+            the floor to its own part.
+          goal: A caller passes a list of names and patterns. The workflow runs them in parallel and
+            compares the sum with the floor.
+        acceptance_criteria:
+          - An empty shards input behaves as today
+          - A shard that writes no counts fails the gate (CI-035)
+          - A mutant that no shard names fails the gate, so a new module is not left out
+          - The harness has a pass case and a fail case with two shards
+        guardrail_refs:
+          - PY-TEST-005
+          - CI-003
+          - CI-035
+        tasks:
+          - id: PDO-MUTSHARD-001-T1
+            status: open
+            title: Design the shards input and the summed gate
+            instructions:
+              files:
+                - .github/workflows/python-mutation.yml
+                - docs/workflows.md
+                - fixtures/harness/cases.yml
+            verification:
+              - Two shards of fixtures/quality give the score of the single run
   - name: Wave 6
     epics:
       - id: PDO-WAVE6-001
