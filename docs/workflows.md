@@ -221,6 +221,10 @@ Scheduled mutation testing for a caller (PY-TEST-005). Call it from a `schedule`
 - Inputs: `devops_repository` and `devops_ref` (CI-034, as for `python-quality.yml`),
   `working_directory`, `python_version`, `profile`, `min_score`, `timeout_minutes` (default 60, CI-003),
   `concurrency_suffix`. The job needs `contents: read`.
+- `test_compose_file` and `test_compose_services` start the services that the tests need, as in
+  `python-quality.yml`: the file is relative to `working_directory`, the services are healthy before
+  mutmut starts, and they are removed at the end, also after a failure. The job runs on the runner,
+  so the tests reach a published port on `127.0.0.1`. `fixtures/database` is a working example.
 
 ## `python-package.yml`
 
@@ -383,8 +387,11 @@ ______________________________________________________________________
 **Purpose:** Weekly **Thursday 06:17 UTC** (`17 6 * * 4`) plus **`workflow_dispatch`**: the
 commondevops security orchestrator (workflow lint, OpenSSF Scorecard, token audit, and rescans of
 the images in the newest release, with their signatures verified), mutation testing through
-`python-mutation.yml`, and the **Python EOL watch**. The mutation call passes the vendored
-`scripts/python.profile.thresholds.yml` and a stricter `min_score` of 85. `scheduled-scripts` runs
+`python-mutation.yml`, and the end-of-life watch. The mutation call passes the vendored
+`scripts/python.profile.thresholds.yml` and a stricter `min_score` of 85. A second call runs
+`fixtures/database` with its Compose file. The end-of-life watch is commondevops
+`common-eol-watch`: one issue for a Python version or an image base (Debian, Alpine, Node) that is
+within 90 days of its end of life. `scheduled-scripts` runs
 `python-scripts.yml` in `mode: scheduled` on `fixtures/flat`. The `registry` job calls
 containerdevops `container-registry-sweep` for `ci-python` in list mode: it names the old `ci-run-*`
 handoff versions that no tagged index references and deletes nothing.

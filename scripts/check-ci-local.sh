@@ -55,6 +55,13 @@ uv run python -m scripts.github_actions_pins --check
 
 echo "==> fixture tests"
 (cd fixtures/quality && uv run --quiet --locked pytest -q)
+# The database fixture needs its Compose file, as in python-mutation.yml.
+(
+    cd fixtures/database
+    trap 'docker compose down --volumes' EXIT
+    docker compose up --wait --detach
+    uv run --quiet --locked pytest -q
+)
 
 # ci-scripts and threshold-drift ran above; the local runner has no token for
 # the private guardrails. smoke runs python-quality in the private ci-python
