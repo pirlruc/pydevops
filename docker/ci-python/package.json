@@ -1,5 +1,5 @@
 {
   "name": "ci-python-tools",
   "private": true,
-  "dependencies": { "jscpd": "5.3.2" }
+  "dependencies": { "jscpd": "5.4.3" }
 }

@@ -32,6 +32,13 @@ commandTests:
     command: "vulture"
     args: ["--version"]
     exitCode: 0
+  # The image installs jscpd from package-lock.json; the version must match
+  # the pin in package.json and in .github/dependencies/jscpd.
+  - name: jscpd version
+    command: "jscpd"
+    args: ["--version"]
+    exitCode: 0
+    expectedOutput: ["^jscpd 5\\.4\\.3\\n?$"]
   # The Dockerfiles look the ci user up by its id in the account files, not
   # with `id -u`: BusyBox `id` reads 1000 as a name, so an Alpine base that
   # already had uid 1000 got a second entry (dockle DKL-LI-0002). The tool

@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [4.0.2] - 2026-12-23
+
+### Changed
+
+- The ci-python image and `.github/dependencies/jscpd` install jscpd 5.4.3, up from 5.3.2, from regenerated lockfiles. 5.4.4 is inside the 7-day cooldown. The Dependabot npm job could not commit this update (HTTP 400), so it is bumped by hand (SC-DEP-001, PDO-JSCPDBUMP-001).
+- The image structure test checks the jscpd version (DOCKER-TEST-001).
+
 ## [4.0.1] - 2026-12-22
 
 ### Fixed
