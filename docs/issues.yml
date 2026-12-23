@@ -1931,7 +1931,7 @@ milestones:
           - CI-062
         tasks:
           - id: PDO-JSCPDBUMP-001-T1
-            status: open
+            status: done
             title: Bump jscpd in both pins and release the image
             instructions:
               files:

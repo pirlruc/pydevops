@@ -12,7 +12,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 | `.github/scaffold` | tag **1.23.0** → `6147210a9d803e4d94833f325843cd50dc27fa9b` |
 | commondevops caller pin | v6.31.0 `080d079a8e18be2ee4fb617e5204cc9a5368a6e1`, one pin in every workflow (CI-034). `ops-repo-ci` runs `check_rescan_parity` |
 | containerdevops caller pin | **6.26.0** `3c61eb4aecb95e65638d79f125a109e4bfba20b9` in `ci-python-image.yml` (container-image-pipeline), `hub-description.yml` and the registry sweep |
-| ci-python in `python-quality.yml` | `3.18.0` linux/amd64 `sha256:b98a5246…` (ships vulture 2.16; one uid and gid 1000 entry), signed by the containerdevops pipeline. `ops-repo-ci` fails when a pin is not the newest release digest (`check_published_digests`). The rescans read the newest release and verify its signature |
+| ci-python in `python-quality.yml` | `4.0.2` linux/amd64 `sha256:92eca37f…` (ships vulture 2.16 and jscpd 5.4.3; one uid and gid 1000 entry), signed by the containerdevops pipeline. `ops-repo-ci` fails when a pin is not the newest release digest (`check_published_digests`). The rescans read the newest release and verify its signature |
 | Package version | **3.0.1** (`pyproject.toml`, not the release version) |
 
 ## Delivery status
@@ -147,7 +147,7 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 
 0. PDO-TOOLS-001-T5 (`type_checker`, basedpyright) is parked until guardrails GR-PYMEASURE-001 (pirlruc/guardrails#892) names the measures basedpyright stands in for. The mypy type-coverage and imprecision rows apply at every tier, not only High, and basedpyright reports neither, so offering it now lowers a gate. The design (own uv group, `basedpyright_report.py`, a smoke job) needs no image change when it resumes.
 1. The documentation repositories replace their copied gates, floors, audit and mutation scripts with `python-scripts.yml` (one adoption issue each). The harness takes one pass/fail pair per workflow, so it covers the gates mode; `devops-scheduled.yml` covers the scheduled mode on the fixture.
-2. The ci-python structure test checks vulture and one id-1000 account entry (3.18.0).
+2. The ci-python structure test checks vulture, the jscpd version (4.0.2) and one id-1000 account entry (3.18.0).
 3. Callers move to the newest release (PYDEVOPS-001 is filed in the twelve callers and names 3.15.0). 3.19.0 is planned as stricter (ruff format gate, caller ruff selection kept, strict mypy by default). `devops_ref` must be a full SHA or an `X.Y.Z` tag. Do not cut a second GitHub Release for the digest write-back. Do not move `3.2.3` through `3.3.0`.
 4. braces `GHSA-vfj7-8cjw-p6xm` is ignored through 2027-01-31. There is no
    upstream fix in jscpd 4.0.5 / braces 3.0.3.
@@ -256,3 +256,5 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
 *Last updated: 2026-12-22 — 4.0.0: `python-release.yml` needs `build_constraints`, `devops_repository`, `devops_ref`; quality reads `ruff format`, `extend-select`, `typecheck_strict` true; self-CI per-module CC/MI and coverage, strict mypy; ci-python stays at 3.18.0 (no image change); next: caller adoption via the PYDEVOPS-001 Epics, scheduled mutation run after the module splits.*
 
 *Last updated: 2026-12-22 — 4.0.1: `python-release.yml` resolves the DevOps checkout in the workspace root; next: PDO-JSCPDBUMP-001, caller adoption of 4.0.x, scheduled mutation run after the module splits.*
+
+*Last updated: 2026-12-23 — 4.0.3: ci-python 4.0.2 digests written back (jscpd 5.4.3); next: watch the Dependabot jscpd run (PDO-JSCPDBUMP-001), CMN push-retry issue for GHCR `unknown blob`.*

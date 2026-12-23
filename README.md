@@ -29,10 +29,10 @@ jobs:
       packages: read
       contents: read
       pull-requests: write
-    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@4.0.1
+    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@4.0.3
     with:
       devops_repository: pirlruc/pydevops
-      devops_ref: 4.0.1
+      devops_ref: 4.0.3
       strictness_level: High
       docstring_format: Google
       enable_dast: false

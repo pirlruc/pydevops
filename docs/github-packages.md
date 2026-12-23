@@ -11,7 +11,7 @@ Same contents as the Docker Hub page. Not a product runtime — no `HEALTHCHECK`
 | User | non-root `1000:1000` |
 | Base | Debian 13 (`ci-python`); Alpine 3.24 (`-alpine`) |
 
-Published at 3.18.0 on GHCR and Docker Hub. Debian owns the unsuffixed tag.
+Published at 4.0.2 on GHCR and Docker Hub. Debian owns the unsuffixed tag.
 `latest` and `latest-alpine` follow the newest release. The tag index is not the Actions
 pin. `python-quality.yml` pins the Debian `linux/amd64` manifest for static,
 supply-chain, and test.
@@ -21,10 +21,10 @@ dast stays on the host.
 
 | Tag | Digest |
 |-----|--------|
-| `3.18.0` / `3.18.0-debian` / `latest` / `latest-debian` | Debian index `sha256:e96b8d92f2b9013deaf1b4a27b742d0a0adcf277fc65e78e2f6be19692c888ef` |
-| `3.18.0` `linux/amd64` (Actions) | `sha256:b98a5246d10f058a3563de7c4bcc415dedc41d6f1f821ca1598cfa4f3596bcf9` |
-| `3.18.0-alpine` / `latest-alpine` | Alpine index `sha256:f1dbc381d2d3952dcbf86f843b5c31c3d6256ad204192fb1be92b25f2a97ef87` |
-| `3.18.0-alpine` `linux/amd64` (Actions) | `sha256:8015260aa98b9b5a293ddd1cd74d0ab32f08a55015131725040584106a3352b5` |
+| `4.0.2` / `4.0.2-debian` / `latest` / `latest-debian` | Debian index `sha256:7ad218c7e94d80417b8e98faa10802e36618525dc512887660da47d25c594696` |
+| `4.0.2` `linux/amd64` (Actions) | `sha256:92eca37f544788ac14c72841ed66e05403fd04de09ef082e2eeb7e2a9777d87a` |
+| `4.0.2-alpine` / `latest-alpine` | Alpine index `sha256:2e3f068b2404a0c321b143631fc7da897a7a3f1f9500c5e6df5c8dfb2d6571ae` |
+| `4.0.2-alpine` `linux/amd64` (Actions) | `sha256:79bfd22d31f011b29c85402514477d7a4221c6514ce3671600b139b58b5534f5` |
 | `3.13.0` / `3.13.0-debian` (previous) | Debian index `sha256:0aff73d3926462576146e7fb4cdf9dc798200e223659e54b32f13a368c39e49a` |
 | `3.13.0` `linux/amd64` | `sha256:6450e57fda692bc870c959899922b944dee5efa9213ec92d491f22c3f59f051b` |
 | `3.13.0-alpine` (previous) | Alpine index `sha256:5a8f0f3ee6233143a7327d188ca0896d84df3bd3320f21c0cdcb73f5412eb841` |
@@ -40,7 +40,7 @@ Prefer a digest. Pin the `linux/amd64` image manifest in Actions.
 
 ```bash
 echo "$CR_PAT" | docker login ghcr.io -u USERNAME --password-stdin
-docker pull ghcr.io/pirlruc/ci-python@sha256:b98a5246d10f058a3563de7c4bcc415dedc41d6f1f821ca1598cfa4f3596bcf9
+docker pull ghcr.io/pirlruc/ci-python@sha256:92eca37f544788ac14c72841ed66e05403fd04de09ef082e2eeb7e2a9777d87a
 ```
 
 ## Hardened local run
@@ -52,7 +52,7 @@ docker run --rm \
   --security-opt no-new-privileges \
   --tmpfs /tmp:rw,noexec,nosuid,size=256m \
   -v "$PWD:/workspace:ro" -w /workspace \
-  ghcr.io/pirlruc/ci-python@sha256:b98a5246d10f058a3563de7c4bcc415dedc41d6f1f821ca1598cfa4f3596bcf9 \
+  ghcr.io/pirlruc/ci-python@sha256:92eca37f544788ac14c72841ed66e05403fd04de09ef082e2eeb7e2a9777d87a \
   ruff --version
 ```
 
@@ -65,7 +65,7 @@ jobs:
     permissions:
       packages: read
     container:
-      image: ghcr.io/pirlruc/ci-python@sha256:b98a5246d10f058a3563de7c4bcc415dedc41d6f1f821ca1598cfa4f3596bcf9
+      image: ghcr.io/pirlruc/ci-python@sha256:92eca37f544788ac14c72841ed66e05403fd04de09ef082e2eeb7e2a9777d87a
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
