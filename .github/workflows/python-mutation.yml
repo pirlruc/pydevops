@@ -41,6 +41,18 @@ on:
           A value below the profile fails the job.
         type: string
         default: ''
+      test_compose_file:
+        description: >-
+          Compose file, relative to working_directory, started before the tests.
+          Its services are healthy before mutmut starts, and are removed at the
+          end. The job runs on the runner, so a published port is on 127.0.0.1.
+          Empty skips the step.
+        type: string
+        default: ''
+      test_compose_services:
+        description: Space-separated Compose service names to start. Empty starts the file.
+        type: string
+        default: ''
       timeout_minutes:
         description: Job timeout in minutes, at most 60 unless a deviation is recorded (CI-003). mutmut runs the tests once per mutant.
         type: number
@@ -133,7 +145,7 @@ jobs:
         id: uv_version
         run: bash .devops/.github/dependencies/emit-uv-version.sh
       - name: Install uv
-        uses: astral-sh/setup-uv@cec208311dfd045dd5311c1add060b2062131d57 # v8.0.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: ${{ steps.uv_version.outputs.version }}
       - name: Install Python
@@ -144,6 +156,16 @@ jobs:
       - name: Sync the project from its lock
         working-directory: ${{ inputs.working_directory }}
         run: uv sync --locked --all-groups --all-extras
+      - name: Start test services
+        if: inputs.test_compose_file != ''
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          TEST_COMPOSE_FILE: ${{ inputs.test_compose_file }}
+          TEST_COMPOSE_SERVICES: ${{ inputs.test_compose_services }}
+        run: |
+          set -euo pipefail
+          read -r -a services <<< "${TEST_COMPOSE_SERVICES}"
+          docker compose -f "${TEST_COMPOSE_FILE}" up --wait --detach "${services[@]}"
       - name: Run mutation testing
         working-directory: ${{ inputs.working_directory }}
         run: |
@@ -170,6 +192,12 @@ jobs:
           score="$(sed -n 's/^Mutmut mutation score: \([0-9.]*\)%.*/\1/p' "${RUNNER_TEMP}/mutmut-gate.txt")"
           echo "score=${score}" >> "${GITHUB_OUTPUT}"
           exit "${rc}"
+      - name: Stop test services
+        if: always() && inputs.test_compose_file != ''
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          TEST_COMPOSE_FILE: ${{ inputs.test_compose_file }}
+        run: docker compose -f "${TEST_COMPOSE_FILE}" down -v
       # A suffix can hold a slash, which an artifact name cannot (CI-058).
       - name: Name the results
         if: always()
@@ -181,7 +209,7 @@ jobs:
           echo "suffix=${clean:+-${clean}}" >>"${GITHUB_OUTPUT}"
       - name: Upload mutation results
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutmut-results${{ steps.names.outputs.suffix }}
           retention-days: 1
