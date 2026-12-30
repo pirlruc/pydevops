@@ -2072,6 +2072,49 @@ milestones:
                 - fixtures/harness/cases.yml
             verification:
               - Two shards of fixtures/quality give the score of the single run
+      - id: PDO-ALSOCOPY-001
+        status: open
+        title: Stage an also_copy file that sits in a folder for the mutation score
+        decision: >-
+          In the context of the scheduled mode of python-scripts.yml, facing
+          mutmut 3.10, which copies an also_copy file into mutants/ without
+          creating its folder, we decided that python_scripts_mutation.sh
+          creates the folder of every also_copy file in the staged mutants/
+          tree before mutmut runs, or fails at the input check with the path
+          when it cannot, to achieve a staged run that can read any repository
+          file its tests need, accepting a step that depends on the folder
+          name mutmut uses.
+        overview:
+          problem: >-
+            also_copy: scripts/requirements-test.txt makes mutmut stop with
+            FileNotFoundError for mutants/scripts/requirements-test.txt, and
+            the input description does not say that only a top-level file or
+            a folder works. copy_also_copy_files in mutmut 3.10 calls
+            shutil.copy2 without mkdir, while its copy of the source files
+            creates the folder. guardrails moved a test out of the staged
+            run because of it (docs repos wave 8).
+          goal: >-
+            An also_copy file in a folder reaches the staged run, or the input
+            check names it before mutmut starts.
+        acceptance_criteria:
+          - A fixture whose test reads a file in a folder, named in also_copy, passes the scheduled mode
+          - The also_copy input description says which paths work
+          - The mutmut version that fixes it upstream, if any, is named in a comment
+        guardrail_refs:
+          - PY-TEST-005
+          - CI-008
+        tasks:
+          - id: PDO-ALSOCOPY-001-T1
+            status: open
+            title: Create the folder of each also_copy file before mutmut runs
+            instructions:
+              files:
+                - scripts/python_scripts_mutation.sh
+                - .github/workflows/python-scripts.yml
+                - fixtures/flat
+            verification:
+              - The caller harness passes a flat fixture with also_copy of a file in a folder
+              - sh scripts/check-ci-local.sh passes
   - name: Wave 6
     epics:
       - id: PDO-WAVE6-001
