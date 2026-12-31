@@ -2115,6 +2115,65 @@ milestones:
             verification:
               - The caller harness passes a flat fixture with also_copy of a file in a folder
               - sh scripts/check-ci-local.sh passes
+      - id: PDO-SCRIPTSFIT-001
+        status: open
+        title: Let python-scripts.yml gate a repository with a private profile, two folders, and an audit on each pull request
+        decision: >-
+          In the context of repositories that gate their helper scripts with
+          the whole Python profile, facing three inputs that python-scripts.yml
+          4.1.0 lacks, we decided to add an optional guardrails token, an
+          audit switch for the gates mode, and extra lint folders, to achieve a
+          workflow that github-scaffold and methodologies can call instead of
+          their own gate scripts, accepting three more inputs.
+        overview:
+          problem: >-
+            github-scaffold compared its gates with python-scripts.yml 4.1.0
+            (GS-PYSCRIPTS-001) and could not adopt it. (1) The project is
+            checked out without submodules and the workflow takes no token for
+            them, so a profile in a private docs/guardrails submodule is
+            missing and the job stops with CI-022. (2) pip-audit runs only in
+            mode: scheduled, while the scaffold audits its locks on every pull
+            request. (3) The scripts input is one folder, so a repository with
+            scripts/ and tests/ leaves tests/ out of ruff.
+          goal: >-
+            A repository with a private profile submodule, a second folder and
+            an audit on each pull request calls python-scripts.yml with inputs
+            alone.
+        acceptance_criteria:
+          - With a guardrails token, the workflow checks out the profile submodule and fails closed when it cannot
+          - Without the token, a caller that has no private submodule sees no change
+          - An input turns on pip-audit in mode gates, and it stays off by default
+          - An input names more folders for ruff and the format check, and the coverage report is still read once
+        guardrail_refs:
+          - CI-022
+          - PY-SEC-004
+          - PY-RUN-002
+        tasks:
+          - id: PDO-SCRIPTSFIT-001-T1
+            status: open
+            title: Check out a private profile submodule with an optional guardrails token
+            instructions:
+              files:
+                - .github/workflows/python-scripts.yml
+            verification:
+              - A caller harness case with the token reads the profile, and one without it behaves as before
+          - id: PDO-SCRIPTSFIT-001-T2
+            status: open
+            title: Add an input that runs pip-audit in the gates mode
+            instructions:
+              files:
+                - .github/workflows/python-scripts.yml
+            verification:
+              - The gates mode with the input runs pip-audit on every lock, and without it does not
+          - id: PDO-SCRIPTSFIT-001-T3
+            status: open
+            title: Lint more than one folder
+            instructions:
+              files:
+                - .github/workflows/python-scripts.yml
+                - scripts/
+            verification:
+              - A fixture with a lint error in tests/ fails when tests/ is named, and passes as before when it is not
   - name: Wave 6
     epics:
       - id: PDO-WAVE6-001
