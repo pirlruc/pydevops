@@ -75,7 +75,6 @@ branch = true
 omit = [
     "tests/*",
     "scripts/lint-doc-links.py",
-    # Vendored by the scaffold sync and tested in commondevops.
 ]
 source = ["scripts", "src/devops_quality"]
 
