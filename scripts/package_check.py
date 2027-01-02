@@ -204,13 +204,13 @@ def write_outputs(path: str, values: dict[str, str]) -> None:
             handle.writelines(f'{key}={value}\n' for key, value in values.items())
 
 
-def check_package(dist: Path, expected: str, import_name: str) -> dict[str, str]:
+def check_package(dist: Path, expected: str, import_name: str | None) -> dict[str, str]:
     """Run every check on the artifacts in ``dist``.
 
     Args:
         dist: Directory that holds the build output.
         expected: Expected version, or an empty string.
-        import_name: Import name override, or an empty string.
+        import_name: Import name override, an empty string to detect it, or None when\n            nothing imports the wheel.
 
     Returns:
         The outputs: version, wheel, sdist and import_name.
@@ -218,7 +218,7 @@ def check_package(dist: Path, expected: str, import_name: str) -> dict[str, str]
     wheel, sdist = find_artifacts(dist)
     run_twine([wheel, sdist])
     version = check_versions(read_wheel_metadata(wheel), read_sdist_metadata(sdist), expected)
-    name = pick_import_name(top_level_names(wheel), import_name)
+    name = '' if import_name is None else pick_import_name(top_level_names(wheel), import_name)
     return {'version': version, 'wheel': wheel.name, 'sdist': sdist.name, 'import_name': name}
 
 
@@ -232,6 +232,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--dist', type=Path, required=True, help='directory with the build output')
     parser.add_argument('--expected', default='', help='expected version, without a leading v')
     parser.add_argument('--import-name', default='', help='override the detected import name')
+    parser.add_argument(
+        '--skip-import-name', action='store_true', help='pick no import name (no import follows)'
+    )
     parser.add_argument(
         '--github-output', default=os.environ.get('GITHUB_OUTPUT', ''), help='GitHub output file'
     )
@@ -249,7 +252,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     """
     args = build_parser().parse_args(argv)
     try:
-        outputs = check_package(args.dist, args.expected, args.import_name)
+        import_name = None if args.skip_import_name else args.import_name
+        outputs = check_package(args.dist, args.expected, import_name)
     except (PackageCheckError, OSError, zipfile.BadZipFile, tarfile.TarError) as exc:
         print(f'package check failed: {exc}', file=sys.stderr)
         return 1

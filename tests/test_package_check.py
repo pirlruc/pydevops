@@ -257,3 +257,10 @@ def test_module_entry_point(dist: Path, monkeypatch: pytest.MonkeyPatch) -> None
     with pytest.raises(SystemExit) as info:
         runpy.run_module('scripts.package_check', run_name='__main__')
     assert info.value.code == 0
+
+
+def test_skip_import_name_accepts_two_packages(tmp_path: Path) -> None:
+    """A release that imports nothing needs no single import name."""
+    make_wheel(tmp_path, files=('a/__init__.py', 'b/__init__.py'))
+    make_sdist(tmp_path)
+    assert pc.main(['--dist', str(tmp_path), '--skip-import-name', '--expected', '1.0.0']) == 0

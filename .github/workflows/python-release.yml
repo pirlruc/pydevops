@@ -1,9 +1,11 @@
 name: Python GitHub Release (reusable)
 
-# Build a sdist and a wheel, write a CycloneDX SBOM, attest the files, and
-# attach them to the GitHub Release for an annotated tag. Each distribution
-# gets a .sha256 sidecar, and the release notes gain a pip install line for
-# the wheel. A later job installs that wheel in a clean interpreter image.
+# Build a sdist and a wheel, check them (twine, version equals the tag), write
+# a CycloneDX SBOM, and publish them on the GitHub Release of an annotated tag
+# through commondevops common-release-sign, which signs each file with cosign,
+# attests it, verifies both, and adds a .sha256 sidecar (SC-SIGN-001,
+# SC-SIGN-004). The release notes gain a pip install line for the wheel, and a
+# later job installs that wheel in a clean interpreter image.
 # PyPI Trusted Publishing stays in the caller. A reusable workflow cannot be
 # the publisher.
 
@@ -41,6 +43,21 @@ on:
           missing file fails.
         required: true
         type: string
+      sign:
+        description: >-
+          Keyless cosign signature and build-provenance attestation. False
+          publishes neither, which does not meet SC-SIGN-001.
+        required: false
+        type: boolean
+        default: true
+      attest:
+        description: >-
+          With sign, also create the GitHub build-provenance attestation. A
+          private repository on the Free plan has none and passes false, which
+          does not meet SC-PROV-001.
+        required: false
+        type: boolean
+        default: true
     secrets:
       checkout_token:
         description: Token for a private DevOps checkout. github.token otherwise.
@@ -56,6 +73,12 @@ on:
       build_constraints:
         type: string
         required: true
+      sign:
+        type: boolean
+        default: true
+      attest:
+        type: boolean
+        default: true
       devops_repository:
         type: string
         default: ""
@@ -74,13 +97,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  github-release:
+  build:
+    name: Build and check the distributions
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
+      contents: read
+    outputs:
+      artifact_name: ${{ steps.names.outputs.artifact }}
     defaults:
       run:
         working-directory: ${{ inputs.working_directory }}
@@ -177,11 +201,26 @@ jobs:
             echo "::error::build_constraints file not found: ${BUILD_CONSTRAINTS} (relative to working_directory)"
             exit 1
           fi
-          uv build --python "${PYTHON_VERSION}" \
+          uv build --python "${PYTHON_VERSION}" --out-dir "${RUNNER_TEMP}/dist" \
             --build-constraint "${BUILD_CONSTRAINTS}" --require-hashes
 
+      # Nothing is published unless twine accepts the files and, on a tag, both
+      # versions are the tag without a leading v (REL-PUB-001, CI-035).
+      - name: Check the metadata and the version
+        working-directory: ${{ github.workspace }}
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          set -euo pipefail
+          args=(--dist "${RUNNER_TEMP}/dist" --skip-import-name)
+          if [ -n "${TAG}" ]; then
+            args+=(--expected "${TAG#v}")
+          fi
+          uv run --locked --directory .devops --only-group package \
+            python -m scripts.package_check "${args[@]}"
+
       # The SBOM tool installs from a hash-locked file (CI-039). It reads the
-      # project environment that uv sync creates.
+      # project environment that uv sync creates from the caller's uv.lock.
       - name: CycloneDX SBOM
         env:
           PYTHON_VERSION: ${{ inputs.python_version }}
@@ -191,42 +230,61 @@ jobs:
           tool="${RUNNER_TEMP}/sbom-tool"
           uv venv --python "${PYTHON_VERSION}" "${tool}"
           uv pip install --python "${tool}/bin/python" --require-hashes -r "${SBOM_REQUIREMENTS}"
-          uv sync --python "${PYTHON_VERSION}"
-          "${tool}/bin/cyclonedx-py" environment --output-file dist/sbom.cdx.json .venv/bin/python
+          uv sync --locked --python "${PYTHON_VERSION}"
+          "${tool}/bin/cyclonedx-py" environment --output-file "${RUNNER_TEMP}/dist/sbom.cdx.json" .venv/bin/python
 
-      - name: Write distribution checksums
+      # A folder can hold a slash, which an artifact name cannot (CI-058).
+      - name: Name the artifact
+        id: names
+        env:
+          KEY: ${{ inputs.working_directory }}-${{ inputs.python_version }}
         run: |
-          set -eu
-          found=0
-          for dist in dist/*.whl dist/*.tar.gz; do
-            if [ ! -f "${dist}" ]; then
-              continue
-            fi
-            sha256sum "${dist}" | awk '{print $1}' > "${dist}.sha256"
-            found=1
-          done
-          test "${found}" = "1"
+          set -euo pipefail
+          clean="$(printf '%s' "${KEY}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "artifact=python-release-dist-${clean}" >> "${GITHUB_OUTPUT}"
 
-      - name: Attest build provenance
-        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3.0.0
+      - name: Upload the distributions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          subject-path: ${{ inputs.working_directory }}/dist/*
+          name: ${{ steps.names.outputs.artifact }}
+          path: ${{ runner.temp }}/dist
+          retention-days: 1
+          if-no-files-found: error
 
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3
-        with:
-          files: ${{ inputs.working_directory }}/dist/*
-          generate_release_notes: true
+  publish:
+    name: Sign and publish the release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: pirlruc/commondevops/.github/workflows/common-release-sign.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
+    with:
+      tag: ${{ github.ref_name }}
+      release_artifact: ${{ needs.build.outputs.artifact_name }}
+      update_existing: true
+      sign: ${{ inputs.sign }}
+      attest: ${{ inputs.attest }}
 
+  install-line:
+    name: Add the wheel install line
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
       - name: Add the wheel install line
-        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
           set -eu
-          notes="$(mktemp)"
+          work="$(mktemp -d)"
+          gh release download "${TAG}" --pattern '*.whl.sha256' --dir "${work}"
+          notes="${work}/notes"
           gh release view "${TAG}" --json body --jq .body > "${notes}"
           {
             echo
@@ -235,9 +293,9 @@ jobs:
             echo "Install the wheel from this release. The fragment is the wheel sha256."
             echo
             echo '```bash'
-            for sidecar in dist/*.whl.sha256; do
+            for sidecar in "${work}"/*.whl.sha256; do
               wheel="$(basename "${sidecar}" .sha256)"
-              hash="$(tr -d '[:space:]' < "${sidecar}")"
+              hash="$(awk '{print $1}' "${sidecar}")"
               echo "pip install \"https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/${wheel}#sha256=${hash}\""
             done
             echo '```'
@@ -246,7 +304,7 @@ jobs:
 
   install-verify:
     name: Install the release wheel
-    needs: github-release
+    needs: publish
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -270,7 +328,7 @@ jobs:
           gh release download "${TAG}" --pattern '*.whl' --pattern '*.whl.sha256' --dir "${work}"
           wheel="$(find "${work}" -name '*.whl' -printf '%f\n' | head -1)"
           test -n "${wheel}"
-          hash="$(tr -d '[:space:]' < "${work}/${wheel}.sha256")"
+          hash="$(awk '{print $1}' "${work}/${wheel}.sha256")"
           echo "${hash}  ${work}/${wheel}" | sha256sum -c -
           visibility="$(gh repo view --json visibility --jq .visibility)"
           if [ "${visibility}" = "PUBLIC" ]; then
