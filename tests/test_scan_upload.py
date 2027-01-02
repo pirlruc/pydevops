@@ -29,8 +29,6 @@ def _picked(pattern: str, artifact: str) -> bool:
             [
                 'common-infra-lint-results',
                 'common-secrets-sast-results',
-                'quality-bundle',
-                'python-scripts-reports-gates-fixtures-flat-scripts-smoke',
                 'scripts-audit-results',
             ],
         ),
@@ -40,7 +38,6 @@ def _picked(pattern: str, artifact: str) -> bool:
                 'common-secrets-sast-results',
                 'published-ci-python-scan',
                 'published-posture-alpine',
-                'python-scripts-reports-scheduled-fixtures-flat-scheduled-scripts',
             ],
         ),
     ],
@@ -51,6 +48,20 @@ def test_the_upload_picks_the_reports(workflow: str, artifacts: list[str]) -> No
     assert all(_picked(job['with']['pattern'], artifact) for artifact in artifacts)
     assert "vars.DEFECTDOJO_URL != ''" in job['if']
     assert job['permissions'] == {'contents': 'read', 'actions': 'read', 'id-token': 'write'}
+
+
+@pytest.mark.parametrize('workflow', ['devops-ci.yml', 'devops-scheduled.yml'])
+@pytest.mark.parametrize(
+    'artifact',
+    [
+        'quality-bundle',
+        'python-scripts-reports-gates-fixtures-flat-scripts-smoke',
+        'python-scripts-reports-scheduled-fixtures-flat-scheduled-scripts',
+    ],
+)
+def test_the_fixture_reports_stay_out(workflow: str, artifact: str) -> None:
+    """The fixtures hold findings on purpose; they are not findings of this repository."""
+    assert not _picked(_jobs(workflow)['upload-scans']['with']['pattern'], artifact)
 
 
 def test_the_required_check_needs_the_upload() -> None:

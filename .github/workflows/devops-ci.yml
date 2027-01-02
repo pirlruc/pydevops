@@ -541,7 +541,7 @@ jobs:
     uses: pirlruc/commondevops/.github/workflows/common-scan-upload.yml@2773fc57e3d6676584008f00a633f1a1950cedda # v6.36.1
     with:
       url: ${{ vars.DEFECTDOJO_URL }}
-      pattern: "{common-*-results*,quality-bundle*,python-scripts-reports-*,scripts-audit-results}"
+      pattern: "{common-*-results*,scripts-audit-results}"
     secrets:
       cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
       cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}

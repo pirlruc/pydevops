@@ -10,7 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - Every reusable workflow takes `runs_on`, default `"ubuntu-24.04"` (PDO-NJORD-001).
 - `python-release.yml` takes `sign` and `attest`; `python-mutation.yml` takes `uv_workspace`; `python-quality.yml` takes `container_user`.
 - `python-scripts.yml` uploads `python-scripts-reports-*` with `bandit.json` and `pip-audit.json`, and the shield writes `semgrep.json`.
-- This repository sends its scan reports to DefectDojo through commondevops `common-scan-upload` on a push to `main`, a manual run and the weekly run, while the variable `DEFECTDOJO_URL` is set (CI-071, CMN-SCANUPLOAD-002).
+- This repository sends its scan reports to DefectDojo through commondevops `common-scan-upload` on a push to `main`, a manual run and the weekly run, while the variable `DEFECTDOJO_URL` is set (CI-071, CMN-SCANUPLOAD-002). The fixture reports stay out, because the fixtures hold findings on purpose.
 - `python-scripts.yml` takes `lint_folders` (more folders for ruff and the format check), `audit` (pip-audit in mode gates, off by default) and the optional secret `guardrails_token`, which checks out only the submodule that holds `profile` (PDO-SCRIPTSFIT-001).
 - `python-mutation.yml` takes the optional secret `guardrails_token` with the same meaning (PDO-MUTPROFILE-001).
 

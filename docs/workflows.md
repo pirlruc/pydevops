@@ -494,10 +494,10 @@ the pip-audit and bandit names need commondevops v6.36.0.
 This repository uploads its own reports with an `upload-scans` job, only while the
 repository variable `DEFECTDOJO_URL` is set. `devops-ci.yml` runs it on a push to
 `main` or a manual run: the `common-*-results` of the ops jobs, the `pip_audit.json`
-of `ci-scripts` (`scripts-audit-results`), and the reports of the fixture calls
-(`quality-bundle*`, `python-scripts-reports-*`). `devops-scheduled.yml` runs it after
-the security orchestrator and the scheduled scripts job, the published image
-rescans (`published-*`) included. The secrets `CF_ACCESS_CLIENT_ID` and
+of `ci-scripts` (`scripts-audit-results`). The reports of the fixture calls
+(`quality-bundle`, `python-scripts-reports-*`) stay out: the fixtures hold findings on
+purpose. `devops-scheduled.yml` runs it after the security orchestrator, the
+published image rescans (`published-*`) included. The secrets `CF_ACCESS_CLIENT_ID` and
 `CF_ACCESS_CLIENT_SECRET` pass Cloudflare Access. A caller does the same with its
 own job; nothing here uploads for it.
 

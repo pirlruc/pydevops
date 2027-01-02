@@ -40,11 +40,10 @@ jobs:
   # Sends the scan reports of this run, the published images included, to
   # DefectDojo (CI-071). It runs while the variable DEFECTDOJO_URL is set.
   upload-scans:
-    needs: [security, scheduled-scripts]
+    needs: [security]
     if: >-
       ${{ !cancelled() && vars.DEFECTDOJO_URL != '' &&
-      (needs.security.result == 'success' || needs.security.result == 'failure') &&
-      (needs.scheduled-scripts.result == 'success' || needs.scheduled-scripts.result == 'failure') }}
+      (needs.security.result == 'success' || needs.security.result == 'failure') }}
     permissions:
       contents: read
       actions: read
@@ -52,7 +51,7 @@ jobs:
     uses: pirlruc/commondevops/.github/workflows/common-scan-upload.yml@2773fc57e3d6676584008f00a633f1a1950cedda # v6.36.1
     with:
       url: ${{ vars.DEFECTDOJO_URL }}
-      pattern: "{common-*-results*,published-*,python-scripts-reports-*}"
+      pattern: "{common-*-results*,published-*}"
     secrets:
       cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
       cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
