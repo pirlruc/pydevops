@@ -8,6 +8,9 @@ from typing import Any
 
 from scripts.floats import parse_float_or_none
 
+# The readers take parse_float_or_none from here as well.
+__all__ = ['coerce_non_negative_float', 'gates_rows_and_passed', 'parse_float_or_none', 'read_json']
+
 
 def read_json(path: Path) -> Any:
     """Load JSON from path or return None if missing, unreadable, or not valid JSON."""

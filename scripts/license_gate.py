@@ -100,7 +100,9 @@ def _find_allow_misses(packages: list[Any], allow_l: list[str]) -> list[str]:
     for pkg in packages:
         known = _declared_licenses(pkg)
         if not all(allowed(value, allow_l) for value in known):
-            misses.append(f'{pkg.get("name", "?")}: {" / ".join(known)} (not on license_allow_list)')
+            misses.append(
+                f'{pkg.get("name", "?")}: {" / ".join(known)} (not on license_allow_list)'
+            )
     return misses
 
 

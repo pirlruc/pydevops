@@ -73,6 +73,7 @@ def test_the_command_fails_on_a_denied_license(tmp_path: Path) -> None:
         {'licenseDeclared': 'LicenseRef-Foo-AGPL-3.0'},
         {'licenseDeclared': 'AGPL-3.0 with no operator'},
         {'licenseDeclared': '(AGPL-3.0-only'},
+        {'licenseDeclared': '(MIT MIT) AGPL-3.0-only'},
         {'licenseDeclared': 'AND AGPL-3.0-only'},
         {'licenseDeclared': 'GPL-2.0-only WITH Classpath-exception-2.0'},
     ],
@@ -127,3 +128,17 @@ def test_an_sbom_without_a_package_list_fails(
     monkeypatch.setenv('SPDX_SBOM_PATH', str(sbom))
     monkeypatch.setenv('LICENSE_DENY_LIST', DENY)
     assert license_gate.main() == 3
+
+
+def test_blank_entries_are_not_patterns() -> None:
+    """A blank string would match every license."""
+    assert license_gate._parse_deny_list('["", "  ", "MIT"]') == ['mit']
+
+
+def test_the_allow_list_file_can_be_named(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """LICENSE_THRESHOLDS_PATH names the file; an unreadable list allows nothing extra."""
+    profile = tmp_path / 'p.yml'
+    profile.write_text('license_allow_list: [MIT]\n', encoding='utf-8')
+    monkeypatch.setenv('LICENSE_THRESHOLDS_PATH', str(profile))
+    assert license_gate._thresholds_path() == profile
+    assert license_gate.load_allow_list_from_thresholds(profile) == []

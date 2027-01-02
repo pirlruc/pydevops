@@ -86,18 +86,18 @@ def gate_vulture_deptry(root: Path) -> tuple[RowList, list[str]]:
     return [deptry_row, vulture_row], deptry_fail + vulture_fail
 
 
+def _lines(path: Path) -> list[str]:
+    """Return the lines of a file that may not exist."""
+    return path.read_text(encoding='utf-8', errors='replace').splitlines() if path.is_file() else []
+
+
 def _hypothesis_result(root: Path) -> str:
     """Return the result line of the check, or the last line of its errors when it has none."""
-    report = root / 'hypothesis_profile.txt'
-    lines = report.read_text(encoding='utf-8').splitlines() if report.is_file() else []
-    if lines:
-        return lines[0]
-    errors = root / 'hypothesis_profile.stderr'
-    reason = (
-        errors.read_text(encoding='utf-8', errors='replace').split('\n') if errors.is_file() else []
-    )
-    last = [line for line in reason if line.strip()][-1:]
-    return last[0] if last else 'missing hypothesis_profile.txt'
+    result = _lines(root / 'hypothesis_profile.txt')
+    if result:
+        return result[0]
+    errors = [line for line in _lines(root / 'hypothesis_profile.stderr') if line.strip()]
+    return errors[-1] if errors else 'missing hypothesis_profile.txt'
 
 
 def gate_hypothesis_profile(root: Path) -> tuple[RowList, list[str]]:

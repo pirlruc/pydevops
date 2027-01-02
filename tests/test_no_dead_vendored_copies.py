@@ -22,4 +22,6 @@ def test_the_tool_settings_name_no_removed_file() -> None:
     """Coverage and mutmut leave out only files that exist."""
     tool = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))['tool']
     named = [*tool['coverage']['run']['omit'], *tool['mutmut']['do_not_mutate']]
-    assert [name for name in named if name.startswith('scripts/') and not (ROOT / name).exists()] == []
+    assert [
+        name for name in named if name.startswith('scripts/') and not (ROOT / name).exists()
+    ] == []
