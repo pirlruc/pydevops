@@ -5,6 +5,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- `python-scripts.yml` takes `lint_folders` (more folders for ruff and the format check), `audit` (pip-audit in mode gates, off by default) and the optional secret `guardrails_token`, which checks out only the submodule that holds `profile` (PDO-SCRIPTSFIT-001).
+- `python-mutation.yml` takes the optional secret `guardrails_token` with the same meaning (PDO-MUTPROFILE-001).
+
+### Changed
+
+- **Breaking.** The license gate of `python-quality.yml` now runs. Until this release the step ran a script with no entry point, so SC-LIC-001 checked nothing; a caller with a denied license, or without an SPDX SBOM, now fails. `NOASSERTION` in `licenseConcluded` no longer hides `licenseDeclared`, deny and allow entries match whole SPDX ids (a `GPL` entry no longer matches `LGPL`), `AND`/`OR` expressions are read, and an SBOM without a package list fails (PDO-AUDIT22-001).
+- **Breaking.** A `recorded_mi` value below `min_maintainability_index` fails unless `docs/guardrail-deviations.yml` has an approved, unexpired entry with that `key` and a `repo_value` at or below it (PY-CPLX-002, CI-067).
+- The quality comment of a pull request is updated in place.
+- The Dependabot uv cooldown is 8 days, and the two pip entries attach the git registry with `insecure-external-code-execution: allow` (SC-DEP-005).
+- The eight vendored copies that nothing ran are deleted (`check_suppressions.py`, `suppression_*.py`, `validate-yaml.py`). The workflows run the pinned ones.
+
+### Fixed
+
+- The scheduled mode of `python-scripts.yml` stages each module at its own path, treats `*_test.py` as a test, and creates the folder of an `also_copy` file (PDO-ALSOCOPY-001).
+- A warning during the import of `conftest.py` no longer fails the Hypothesis profile gate (PDO-PROFILEOUT-001).
+- The threshold drift check compares block lists, nested values and quoted `#`; the mutation gate refuses a boolean count; `scripts.radon_metrics` can be imported first; the vendored profiles carry the keys of guardrails 1.25.3.
+
 ## [4.1.0] - 2026-12-23
 
 ### Added

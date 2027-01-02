@@ -249,7 +249,7 @@ upload to PyPI stays in the caller, because a reusable workflow cannot be the tr
 | Item | Value |
 | --- | --- |
 | Inputs | `devops_repository`, `devops_ref` (CI-034, as for `python-quality.yml`), `working_directory` (default `.`), `python_version` (default `3.13`), `expected_version`, `import_name`, `build_constraints` (required, relative to `working_directory`), `runtime_requirements` (relative to `working_directory`), `concurrency_suffix` |
-| Secret | `checkout_token` (optional, for a private DevOps checkout) |
+| Secrets | `checkout_token` (optional, for a private DevOps checkout); `guardrails_token` (optional, checks out the submodule that holds `profile`) |
 | Outputs | `artifact_name`, `version`, `wheel`, `sdist` |
 | Permissions | Workflow `{}`; the job needs `contents: read` (CI-052) |
 
@@ -315,14 +315,17 @@ project instead.
 
   [`fixtures/flat`](../fixtures/flat) is a complete caller.
 
+`lint_folders` names more folders for the ruff check and the format check. With `audit: true` the
+gates mode also runs the `pip-audit` step below.
+
 `mode: scheduled` is for a `schedule` or `workflow_dispatch` caller, never a pull request, because
 its result can change without a code change (CI-029):
 
 - `pip-audit --disable-pip --require-hashes` runs on every file in `locks` (PY-SEC-004). A
   finding fails the job but does not stop the mutation step.
 - [`scripts/python_scripts_mutation.sh`](../scripts/python_scripts_mutation.sh) stages the
-  authored modules under `src/` and the `test_*.py` files and `conftest.py` under `tests/` in a
-  temporary folder, because mutmut names a module after its path. `mutation_exclude` leaves out a
+  authored modules under `src/` and the `test_*.py`, `*_test.py` and `conftest.py` files under
+  `tests/`, each at its path below `scripts`, in a temporary folder, because mutmut names a module after its path. `mutation_exclude` leaves out a
   module or test that mutmut cannot run, such as a module that the tests load by its file path.
   `also_copy` copies data that the tests read. The score must meet `mutation_score_min` in
   `profile` (PY-TEST-005), and `mutmut-cicd-stats.json` is uploaded as `python-scripts-mutmut`.
@@ -332,8 +335,8 @@ its result can change without a code change (CI-029):
 
 | Item | Value |
 | --- | --- |
-| Inputs | `mode` (`gates` or `scheduled`, default `gates`), `devops_repository`, `devops_ref` (CI-034, as for `python-quality.yml`), `working_directory` (default `.`), `scripts` (default `scripts`), `exclude`, `mutation_exclude`, `also_copy`, `locks` (default `.github/dependencies/ci-python/requirements.txt`, one path per line), `profile` (default `docs/guardrails/python/profile.thresholds.yml`), `recorded_mi` (`PATH=VALUE` lines that the caller's deviations record), `python_version` (default `3.13`), `concurrency_suffix` |
-| Secret | `checkout_token` (optional, for a private DevOps checkout) |
+| Inputs | `mode` (`gates` or `scheduled`, default `gates`), `devops_repository`, `devops_ref` (CI-034, as for `python-quality.yml`), `working_directory` (default `.`), `scripts` (default `scripts`), `lint_folders` (one folder per line), `audit` (default `false`), `exclude`, `mutation_exclude`, `also_copy` (files or folders, one per line), `locks` (default `.github/dependencies/ci-python/requirements.txt`, one path per line), `profile` (default `docs/guardrails/python/profile.thresholds.yml`), `recorded_mi` (`PATH=VALUE` lines; a value below the profile needs a `docs/guardrail-deviations.yml` entry with key `min_maintainability_index` and a `repo_value` at or below it), `python_version` (default `3.13`), `concurrency_suffix` |
+| Secrets | `checkout_token` (optional, for a private DevOps checkout); `guardrails_token` (optional, checks out the submodule that holds `profile`, and fails when it cannot) |
 | Permissions | Workflow `{}`; the job needs `contents: read` (CI-052) |
 
 ```yaml
