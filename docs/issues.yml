@@ -2761,7 +2761,7 @@ milestones:
               - PY-QUAL-003
               - PY-TEST-004
       - id: PDO-AUDIT22-001
-        status: open
+        status: done
         title: Fix the verified findings of the 2026-12-27 audit
         decision: In the context of pydevops reusable gates, facing audit findings that show gates
           which check nothing, accept an unrecorded lower floor or miss a change, we decided to
@@ -2855,7 +2855,7 @@ milestones:
             guardrail_refs:
               - CI-035
           - id: PDO-AUDIT22-001-T7
-            status: open
+            status: done
             title: Update the quality comment of a pull request in place (PDO-BUG-08)
             instructions:
               files:
