@@ -250,6 +250,7 @@ jobs:
           EXCLUDE: ${{ inputs.exclude }}
           PROFILE: ${{ inputs.profile }}
           RECORDED_MI: ${{ inputs.recorded_mi }}
+          BANDIT_REPORT: ${{ runner.temp }}/scan-reports/bandit.json
         run: DEVOPS="${GITHUB_WORKSPACE}/.devops" bash "${GITHUB_WORKSPACE}/.devops/scripts/python_scripts_gates.sh"
       # An advisory can appear without a code change (CI-029).
       - name: Audit every lock
@@ -257,6 +258,7 @@ jobs:
         working-directory: ${{ inputs.working_directory }}
         env:
           LOCKS: ${{ inputs.locks }}
+          REPORTS: ${{ runner.temp }}/scan-reports
         run: |
           set -euo pipefail
           if ! command -v pip-audit >/dev/null; then
@@ -264,10 +266,20 @@ jobs:
             exit 1
           fi
           status=0
+          count=0
           while IFS= read -r lock; do
             if [ -n "${lock}" ]; then
               echo "==> pip-audit ${lock}"
-              pip-audit --disable-pip --require-hashes --requirement "${lock}" || status=1
+              # One folder per lock: the findings upload knows the file by name.
+              count=$((count + 1))
+              report="${REPORTS}/lock-${count}/pip-audit.json"
+              mkdir -p "$(dirname "${report}")"
+              pip-audit --disable-pip --require-hashes --requirement "${lock}" \
+                --format json --output "${report}" || status=1
+              if [ -f "${report}" ]; then
+                jq -r '.dependencies[]? | select((.vulns // []) | length > 0)
+                  | "\(.name) \(.version): \([.vulns[].id] | join(", "))"' "${report}"
+              fi
             fi
           done < <(printf '%s\n' "${LOCKS}" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
           exit "${status}"
@@ -306,3 +318,20 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
           path: ${{ runner.temp }}/mutmut-cicd-stats.json
+      # Artifact names are one per call: the mode, the folder and the suffix.
+      - name: Name the scan reports
+        if: always()
+        id: reports
+        env:
+          KEY: ${{ inputs.mode }}-${{ inputs.working_directory }}-${{ inputs.concurrency_suffix }}
+        run: |
+          clean="$(printf '%s' "${KEY}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "artifact=python-scripts-reports-${clean}" >>"${GITHUB_OUTPUT}"
+      - name: Upload the scan reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.reports.outputs.artifact }}
+          retention-days: 1
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/scan-reports

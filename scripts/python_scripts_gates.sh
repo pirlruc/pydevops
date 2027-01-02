@@ -15,6 +15,7 @@
 #                dead-code checks; coverage leaves them out through [tool.coverage.run]
 #   PROFILE      Python profile thresholds (default docs/guardrails/python/profile.thresholds.yml)
 #   RECORDED_MI  PATH=VALUE lines, a lower MI floor that a deviation records
+#   BANDIT_REPORT  file for the bandit JSON report; empty writes none
 #   DEVIATIONS   that record (default docs/guardrail-deviations.yml of the repository)
 set -euo pipefail
 
@@ -87,6 +88,11 @@ xargs vulture --min-confidence 60 <"${work}/authored"
 deptry "${scripts}"
 
 echo "==> security lint (PY-SEC-002)"
+if [ -n "${BANDIT_REPORT:-}" ]; then
+    # The report holds every severity; the gate below decides.
+    mkdir -p "$(dirname -- "${BANDIT_REPORT}")"
+    bandit --quiet --recursive --exit-zero --format json --output "${BANDIT_REPORT}" "${scripts}"
+fi
 bandit --quiet --recursive -ll "${scripts}"
 
 echo "==> tests, coverage and complexity of each module (PY-TEST-002, PY-CPLX-001, PY-CPLX-002)"

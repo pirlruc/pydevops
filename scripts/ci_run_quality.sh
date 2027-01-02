@@ -424,15 +424,15 @@ if [[ "${want_security}" == "1" ]]; then
 
     # Syft SBOMs
     if command -v syft >/dev/null 2>&1; then
-        syft scan dir:. -o cyclonedx-json="$OUT/sbom-cyclonedx.json" 2>"$OUT/syft.stderr" || true
+        syft scan dir:. -o cyclonedx-json="$OUT/sbom-cdx.json" 2>"$OUT/syft.stderr" || true
         syft scan dir:. -o spdx-json="$OUT/sbom-spdx.json" 2>>"$OUT/syft.stderr" || true
     else
-        rm -f "$OUT/sbom-cyclonedx.json" "$OUT/sbom-spdx.json"
+        rm -f "$OUT/sbom-cdx.json" "$OUT/sbom-spdx.json"
     fi
 
     # Grype (SBOM)
-    if command -v grype >/dev/null 2>&1 && [[ -f "$OUT/sbom-cyclonedx.json" ]]; then
-        grype "sbom:$OUT/sbom-cyclonedx.json" -o json >"$OUT/grype.json" 2>"$OUT/grype.stderr" || true
+    if command -v grype >/dev/null 2>&1 && [[ -f "$OUT/sbom-cdx.json" ]]; then
+        grype "sbom:$OUT/sbom-cdx.json" -o json >"$OUT/grype.json" 2>"$OUT/grype.stderr" || true
     else
         rm -f "$OUT/grype.json"
     fi

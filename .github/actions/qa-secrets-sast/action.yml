@@ -99,4 +99,5 @@ runs:
         semgrep scan --config p/python \
           --config "$DEVOPS/.github/config/semgrep/python-custom.yml" \
           --exclude .devops \
+          --json-output="$OUT/semgrep.json" \
           --sarif --output "$OUT/semgrep.sarif" .
