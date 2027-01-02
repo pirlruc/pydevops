@@ -6,8 +6,9 @@ The coverage JSON report names the modules, so the caller's
 ``[tool.coverage.run]`` is the only list of exclusions. Radon's ``cc -j`` and
 ``mi -j`` output for the same folder gives the metrics. A module that the report
 names and radon did not measure fails, and so does an empty report (CI-035).
-A module can keep a lower MI floor only when the caller's
-``docs/guardrail-deviations.yml`` records it.
+A module can keep a lower MI floor, and the profile can hold a floor looser
+than the org one, only when the caller's ``docs/guardrail-deviations.yml``
+records it.
 
 Run from the DevOps checkout::
 
@@ -24,8 +25,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from scripts.deviation_records import unrecorded
-from scripts.org_thresholds import ThresholdError, require_python_floors
+from scripts.deviation_records import looser_values, unrecorded
+from scripts.org_thresholds import ThresholdError, load_python_floors, require_python_floors
 
 
 def percent(part: int, total: int) -> float:
@@ -347,14 +348,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         '--deviations',
         type=Path,
         default=Path('docs/guardrail-deviations.yml'),
-        help='deviations file that records each floor below the profile',
+        help='deviations file that records each floor below the profile or the org value',
     )
     args = parser.parse_args(argv)
     try:
         authored = args.authored.read_text(encoding='utf-8').splitlines() if args.authored else []
         floors = require_python_floors(args.profile)
         metrics = (read_object(args.cc), read_object(args.mi))
+        org = load_python_floors(Path(__file__).resolve().parents[1])
         found = [
+            *looser_values(floors, org, args.deviations),
             *unrecorded(
                 args.recorded_mi,
                 args.deviations,

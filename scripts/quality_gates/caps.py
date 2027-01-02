@@ -1,41 +1,38 @@
-"""Type, Any-density and vulnerability caps of the caller profile (PY-RUN-006, PY-SEC-004).
+"""Caller profile values looser than the org ones need a deviation (PY-RUN-006, PY-SEC-004).
 
-A caller value looser than the org profile applies only when a deviation of the
-caller records it (``deviation_records``).
+Coverage, complexity, maintainability and docstring floors, and the type,
+Any-density and vulnerability caps, follow the one rule of ``deviation_records``.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 
-from scripts.deviation_records import caller_deviations, recorded_numbers
+from scripts.deviation_records import caller_deviations, looser_values
 from scripts.org_thresholds import ThresholdError, parse_threshold_yaml
 
-# Profile key: whether a higher value is the looser one.
-CAP_KEYS: dict[str, bool] = {
-    'type_coverage_min': False,
-    'imprecision_lt_percent': True,
-    'any_exprs_per_kloc_lt': True,
-    'vuln_high_max': True,
-}
+CAP_KEYS: tuple[str, ...] = (
+    'type_coverage_min',
+    'imprecision_lt_percent',
+    'any_exprs_per_kloc_lt',
+    'vuln_high_max',
+)
 
 
-def _looser(value: float, than: float, higher_is_looser: bool) -> bool:
-    """Whether ``value`` allows more than ``than``."""
-    return value > than if higher_is_looser else value < than
+def require_recorded(values: Mapping[str, float], org: Mapping[str, float]) -> None:
+    """Raise when a value is looser than the org one and no deviation records it.
 
+    Args:
+        values: Values of the caller by profile key.
+        org: The org floors, with those keys.
 
-def _check(key: str, value: float, org: float) -> None:
-    """Raise when ``value`` is looser than the org value and no deviation records it."""
-    higher = CAP_KEYS[key]
-    if not _looser(value, org, higher):
-        return
-    records = recorded_numbers(caller_deviations(), key)
-    if all(_looser(value, record, higher) for record in records):
-        raise ThresholdError(
-            f'{key} {value:g} is looser than the org value {org:g}, and no approved, unexpired '
-            f'entry of docs/guardrail-deviations.yml with key {key} records it'
-        )
+    Raises:
+        ThresholdError: A value is looser than the org one without a record.
+    """
+    found = looser_values(values, org, caller_deviations())
+    if found:
+        raise ThresholdError('; '.join(found))
 
 
 def caller_caps(path: Path, org: dict[str, float]) -> dict[str, float]:
@@ -53,6 +50,5 @@ def caller_caps(path: Path, org: dict[str, float]) -> dict[str, float]:
     """
     parsed = parse_threshold_yaml(path.read_text(encoding='utf-8'))
     found = {key: parsed[key] for key in CAP_KEYS if key in parsed}
-    for key, value in found.items():
-        _check(key, value, org[key])
+    require_recorded(found, org)
     return found

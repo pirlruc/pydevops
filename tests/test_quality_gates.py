@@ -591,18 +591,18 @@ def test_high_tier_caps_kept_under_profile_overlay(tmp_path: Path) -> None:
     profile.write_text(
         '\n'.join(
             [
-                'statement_coverage: 80',
-                'branch_coverage: 80',
-                'doc_coverage: 80',
-                'max_cyclomatic_complexity: 12',
-                'avg_cyclomatic_complexity: 6',
-                'min_maintainability_index: 30',
-                'avg_maintainability_index: 50',
+                'statement_coverage: 99',
+                'branch_coverage: 99',
+                'doc_coverage: 99',
+                'max_cyclomatic_complexity: 6',
+                'avg_cyclomatic_complexity: 4',
+                'min_maintainability_index: 50',
+                'avg_maintainability_index: 70',
             ]
         ),
         encoding='utf-8',
     )
     high = resolve_thresholds('High', str(profile))
-    assert high.coverage.line_min == 80
+    assert high.coverage.line_min == 99
     assert high.mypy_any_per_kloc_lt <= 1.0
     assert high.vuln_high_max == 0

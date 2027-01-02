@@ -11,8 +11,24 @@ from __future__ import annotations
 import datetime as dt
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+
+# Profile key: whether a higher value is the looser one.
+HIGHER_IS_LOOSER: dict[str, bool] = {
+    'statement_coverage': False,
+    'branch_coverage': False,
+    'doc_coverage': False,
+    'max_cyclomatic_complexity': True,
+    'avg_cyclomatic_complexity': True,
+    'min_maintainability_index': False,
+    'avg_maintainability_index': False,
+    'type_coverage_min': False,
+    'imprecision_lt_percent': True,
+    'any_exprs_per_kloc_lt': True,
+    'vuln_high_max': True,
+}
+
 
 _ITEM = re.compile(r'^(\s*)-\s+')
 _FIELD = re.compile(r'^([a-z_]+):(?:\s+(.*?))??(?:\s+#.*)?\s*$')
@@ -94,6 +110,35 @@ def _number(text: str) -> float | None:
 def recorded_numbers(path: Path, key: str) -> list[float]:
     """Return the numbers that current entries record for ``key``."""
     return [n for value in recorded_values(path, key) if (n := _number(value)) is not None]
+
+
+def _looser(value: float, than: float, higher_is_looser: bool) -> bool:
+    """Whether ``value`` allows more than ``than``."""
+    return value > than if higher_is_looser else value < than
+
+
+def looser_values(values: Mapping[str, float], org: Mapping[str, float], path: Path) -> list[str]:
+    """Return one message per value looser than the org one that no deviation records.
+
+    Args:
+        values: Values of the caller by profile key, each in ``HIGHER_IS_LOOSER``.
+        org: The org values, with those keys.
+        path: The deviations file of the caller; a missing file records nothing.
+
+    Returns:
+        The messages.
+    """
+    found: list[str] = []
+    for key, value in values.items():
+        higher = HIGHER_IS_LOOSER[key]
+        if not _looser(value, org[key], higher):
+            continue
+        if all(_looser(value, record, higher) for record in recorded_numbers(path, key)):
+            found.append(
+                f'{key} {value:g} is looser than the org value {org[key]:g}, and no approved, '
+                f'unexpired entry of docs/guardrail-deviations.yml with key {key} records it'
+            )
+    return found
 
 
 def unrecorded(

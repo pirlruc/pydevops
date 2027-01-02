@@ -15,7 +15,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from scripts.org_thresholds import load_python_floors, require_python_floors
-from scripts.quality_gates.caps import caller_caps
+from scripts.quality_gates.caps import caller_caps, require_recorded
 
 
 @dataclass(frozen=True)
@@ -300,9 +300,10 @@ def apply_consumer_floors(base: Thresholds, path: Path) -> Thresholds:
     """Replace the floors and caps that a consumer file sets.
 
     A present file with a missing required key fails closed (CI-022), and so does
-    a cap looser than the org one without a deviation record.
+    a floor or cap looser than the org one without a deviation record.
     """
     floors = require_python_floors(path)
+    require_recorded(floors, load_org_python_floors())
     capped = _with_caps(base, caller_caps(path, load_org_python_floors()))
     return replace(
         capped,

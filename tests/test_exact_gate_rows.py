@@ -168,8 +168,28 @@ def test_scripts_only_package_default_and_exact_value(monkeypatch: pytest.Monkey
     assert scripts_only_package() is False
 
 
-def test_apply_consumer_floors_replaces_each_key(tmp_path: Path) -> None:
+def _record_floors(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Record every value of ``_YAML``, which are all looser than the org ones."""
+    lines = ['deviations:']
+    for row in _YAML.strip().splitlines():
+        key, value = row.split('#', 1)[0].split(':')
+        lines += [
+            '  - id: PY-TEST-002',
+            f'    key: {key}',
+            f'    repo_value: {value.strip()}',
+            '    approved_by: Engineering Lead',
+            '    review: 2999-01-01',
+        ]
+    path = folder / 'guardrail-deviations.yml'
+    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    monkeypatch.setenv('GUARDRAIL_DEVIATIONS', str(path))
+
+
+def test_apply_consumer_floors_replaces_each_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Each consumer floor key overwrites the matching High field."""
+    _record_floors(tmp_path, monkeypatch)
     path = tmp_path / 'floors.yml'
     path.write_text(_YAML, encoding='utf-8')
     base = _build_strictness()['Low']
@@ -189,6 +209,7 @@ def test_resolve_thresholds_uses_file_argument_not_env(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An explicit consumer path wins when CONSUMER_THRESHOLDS is unset."""
+    _record_floors(tmp_path, monkeypatch)
     path = tmp_path / 'floors.yml'
     path.write_text(_YAML, encoding='utf-8')
     monkeypatch.delenv('CONSUMER_THRESHOLDS', raising=False)
