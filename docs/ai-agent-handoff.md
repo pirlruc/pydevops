@@ -125,12 +125,14 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
   and Thursday cron on `devops-scheduled.yml` (PDO-WF-001).
 - Self-CI Radon CC cap is **5** on `scripts/quality_gates`, stricter than High floor 8; the rest of `scripts/` and `src/` uses the profile floors (CC 8, MI above 40) through `scripts/radon_authored.py`. No deviation.
 - Self-CI gates every authored module (PDO-SELFGATE-001): `scripts/coverage_modules.py` checks statement and branch coverage of each module from the pytest JSON report (branch coverage is on in `[tool.coverage.run]`), `radon_authored.py` checks CC and MI, `mypy` runs with `strict = true`, and `ruff format --check` must pass. `scripts/vendored_modules.txt` is the one list of vendored scaffold copies (`lint-doc-links.py`, `validate-yaml.py`). They are left out of coverage, mutation, radon, mypy and the format check, and are owned upstream. A new module over CC 8 or under MI 40 is split, not excluded.
-- **Dependabot private git:** `registries: github-private` is on
-  `github-actions`, `uv`, `npm`, and `pre-commit`. The updater clones with
-  `--recurse-submodules`. Do not attach it to pip. After the registry was
-  added, the jscpd job cloned the private submodules and still got HTTP 400
-  `invalid or unauthorized changes` opening the 5.2.0 → 5.3.2 pull request.
-  That pin is now 5.3.2 in-tree. 5.3.3 stays inside the 7-day cooldown.
+- **Dependabot private git:** every entry attaches `github-private`, because the
+  updater clones with `--recurse-submodules` (SC-DEP-005). The two pip entries
+  also set `insecure-external-code-execution: allow`, with the comment the
+  checker requires. The uv cooldown is 8 days, one above
+  `[tool.uv] exclude-newer`. Check with `check-dependabot-from.py` and
+  `dependabot_registries.py` in `.github/scaffold/scripts`.
+- `.editorconfig` gives the synced `scripts/check-submodule-pins.sh` tab
+  indentation, which is how the scaffold writes it; shfmt reads it.
 - Run the commondevops caller harness on the release branch before the tag. The local runner leaves out jobs with harden-runner and the harness `github_only` cases, so 4.0.0 shipped a `python-release.yml` step that ran in the caller's `working_directory` before the checkout (fixed in 4.0.1, `tests/test_steps_before_checkout.py`).
 - The Dependabot npm job for `.github/dependencies/jscpd` failed with HTTP 400 `invalid or unauthorized changes` on the 5.3.2 to 5.4.3 update. 4.0.2 bumps both jscpd pins to 5.4.3 by hand; the structure test checks the version. Watch the next run (5.4.4 leaves the cooldown on 2026-12-24); PDO-JSCPDBUMP-001 stays open until it succeeds or is reported.
 - Do not re-add Dependabot `docker` for `.github/dependencies/gitleaks` — the
