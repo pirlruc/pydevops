@@ -102,7 +102,7 @@ GitHub Releases are **`python-release.yml`**, not this workflow. A caller grants
 | `strictness_level`    | string  | no       | `Medium`                | `Low` \| `Medium` \| `High` — see **Strictness tiers** below                                                                                                                                                             |
 | `docstring_format`    | string  | no       | `Google`                | `Google` \| `Numpy` \| `Pep257` — Ruff pydocstyle convention matches the name; **Pep257** uses pydoclint `--style=sphinx` (pydoclint has no pep257 mode; Google/NumPy section layouts conflict with pep257-focused Ruff) |
 | `enable_dast`         | boolean | no       | `false`                 | Runs ZAP + Locust job after quality                                                                                                                                                                                      |
-| `license_deny_list`   | string  | no       | org SC-LIC-001 list     | JSON array string; SPDX substring deny list. Default names AGPL-3.0, SSPL-1.0, BUSL-1.1, Commons-Clause, and CC-BY-NC |
+| `license_deny_list`   | string  | no       | org SC-LIC-001 list     | JSON array of SPDX ids, each matched as a whole id. Default names AGPL-3.0, SSPL-1.0, BUSL-1.1, Commons-Clause, and CC-BY-NC. Adding entries is free; dropping an org entry needs a deviation, see **Deny list and capped values** below |
 | `working_directory`   | string  | no       | `.`                     | App subdirectory with `pyproject.toml` / package                                                                                                                                                                         |
 | `python_version`      | string  | no       | `3.13`                  | Install and static-analysis interpreter. Also the test leg whose coverage the report reads                                                                                                                               |
 | `python_versions`     | string  | no       | `["3.13"]`              | JSON array of extra test interpreters, each `3.N`. `python_version` is added when it is missing                                                                                                                          |
@@ -147,9 +147,19 @@ vulnerabilities) are defined alongside these in the same `Thresholds` table in c
 Statement and branch coverage measure `src` when the working directory has one, and `.` otherwise.
 A module under `src` that no test imports counts as missed.
 
-The Any-density cap and the high-vulnerability cap come from the tier, not from the caller
-profile: the org Python profile has no key for them yet (PDO-CAP-001). On High they are under
-1 Any per 1K SLOC and 0 high vulnerabilities.
+#### Deny list and capped values
+
+The type-coverage minimum, the imprecision cap, the Any-density cap and the high-vulnerability
+cap of High are `type_coverage_min`, `imprecision_lt_percent`, `any_exprs_per_kloc_lt` and
+`vuln_high_max` of the pinned Python profile (95, under 25%, under 1 per 1K SLOC, and 0). A
+caller profile that holds one of these keys sets that value on any tier, so Low and Medium
+callers with a full org profile get the org caps. A profile without the key keeps the tier.
+
+A value looser than the org profile, and a `license_deny_list` that drops an org entry, fail
+unless `docs/guardrail-deviations.yml` of the caller records them. The entry has `key` (the
+profile key, such as `license_deny_list` or `any_exprs_per_kloc_lt`), `repo_value` (the value,
+or the shortest list the caller may pass), `approved_by`, and a `review` date that has not
+passed. A deny entry that is broader than an org entry (`BUSL` for `BUSL-1.1`) covers it.
 
 Pylint scans the working directory with `src` and `tests` (when present) on `PYTHONPATH`, the
 way pytest finds them, so `import conftest` in a test is not an import error. Pylint walks the

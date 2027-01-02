@@ -14,6 +14,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 - **Breaking.** The license gate of `python-quality.yml` now runs. Until this release the step ran a script with no entry point, so SC-LIC-001 checked nothing; a caller with a denied license, or without an SPDX SBOM, now fails. `NOASSERTION` in `licenseConcluded` no longer hides `licenseDeclared`, deny and allow entries match whole SPDX ids (a `GPL` entry no longer matches `LGPL`), `AND`/`OR` expressions are read, and an SBOM without a package list fails (PDO-AUDIT22-001).
 - **Breaking.** A `recorded_mi` value below `min_maintainability_index` fails unless `docs/guardrail-deviations.yml` has an approved, unexpired entry with that `key` and a `repo_value` at or below it (PY-CPLX-002, CI-067).
+- **Breaking.** A `license_deny_list` that drops an org entry, including `[]`, fails unless `docs/guardrail-deviations.yml` has an approved, unexpired entry with `key: license_deny_list` whose `repo_value` the list covers. Remove the input to keep the org list (SC-LIC-001, CI-067).
+- **Breaking.** `type_coverage_min`, `imprecision_lt_percent`, `any_exprs_per_kloc_lt` and `vuln_high_max` are read from the profile. A caller profile that holds them sets them on any tier, and a value looser than guardrails 1.25.3 needs a deviation with that `key` (PDO-AUDIT22-001).
 - The quality comment of a pull request is updated in place.
 - The Dependabot uv cooldown is 8 days, and the two pip entries attach the git registry with `insecure-external-code-execution: allow` (SC-DEP-005).
 - The seven vendored copies of the suppression checker, which nothing ran, are deleted. The workflows run the pinned one.

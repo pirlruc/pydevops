@@ -151,7 +151,7 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 - The license gate runs for the first time in the next release. Read the first caller results before moving callers, and say so in the release notes.
 - PDO-ALSOCOPY-001-T1, PDO-SCRIPTSFIT-001-T1 and T2, and PDO-MUTPROFILE-001-T1 are implemented and wait for a run on GitHub.
 - PDO-JSCPDBUMP-001: the Dependabot jscpd job failed again on 2027-01-01 (run 53100390936, 5.4.3 to 5.4.4, HTTP 400). Bump by hand or report it.
-- `scripts/quality_gates/config.py` still takes Any density and high vulnerabilities from the tier; guardrails 1.25.3 now defines both keys (PDO-CAP-001).
+- Coverage, complexity and MI floors of a caller profile still apply when looser than the org profile, without a deviation check; only the license deny list, the four caps and `recorded_mi` check one.
 
 0. PDO-TOOLS-001-T5 (`type_checker`, basedpyright) is parked until guardrails GR-PYMEASURE-001 (pirlruc/guardrails#892) names the measures basedpyright stands in for. The mypy type-coverage and imprecision rows apply at every tier, not only High, and basedpyright reports neither, so offering it now lowers a gate. The design (own uv group, `basedpyright_report.py`, a smoke job) needs no image change when it resumes.
 1. The documentation repositories replace their copied gates, floors, audit and mutation scripts with `python-scripts.yml` (one adoption issue each). The harness takes one pass/fail pair per workflow, so it covers the gates mode; `devops-scheduled.yml` covers the scheduled mode on the fixture.

@@ -2953,6 +2953,33 @@ milestones:
                 exists
             guardrail_refs:
               - REL-PUB-007
+          - id: PDO-AUDIT22-001-T16
+            status: done
+            title: A license deny list that drops an org entry needs a deviation record
+            instructions:
+              files:
+                - scripts/license_gate.py
+                - scripts/deviation_records.py
+                - tests/test_license_deny_record.py
+            verification:
+              - uv run pytest tests/test_license_deny_record.py
+            guardrail_refs:
+              - SC-LIC-001
+              - CI-067
+          - id: PDO-AUDIT22-001-T17
+            status: done
+            title: Read the type, Any-density and high-vulnerability caps from the pinned profile
+            instructions:
+              files:
+                - scripts/org_thresholds.py
+                - scripts/quality_gates/caps.py
+                - scripts/quality_gates/config.py
+                - tests/test_profile_caps.py
+            verification:
+              - uv run pytest tests/test_profile_caps.py
+            guardrail_refs:
+              - CI-022
+              - GR-SHAREDFLOOR-001
       - id: PDO-NJORD-001
         status: open
         title: Prepare the move to NjordLabs
