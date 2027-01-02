@@ -21,7 +21,8 @@ def _score_from_stats(data: dict[str, object]) -> tuple[float, int, int] | None:
     """Return (score_percent, killed, survived) or None if not computable."""
     killed = data.get('killed')
     survived = data.get('survived')
-    if not isinstance(killed, int) or not isinstance(survived, int):
+    # bool is a subclass of int, and it is no mutant count.
+    if type(killed) is not int or type(survived) is not int:
         return None
 
     denom = killed + survived

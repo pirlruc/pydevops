@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from scripts.floats import parse_float_or_none
+
 
 def read_json(path: Path) -> Any:
     """Load JSON from path or return None if missing, unreadable, or not valid JSON."""
@@ -15,14 +17,6 @@ def read_json(path: Path) -> Any:
     try:
         return json.loads(path.read_text(encoding='utf-8', errors='replace'))
     except (json.JSONDecodeError, OSError, UnicodeError):
-        return None
-
-
-def parse_float_or_none(s: str) -> float | None:
-    """Parse string to float or None on failure."""
-    try:
-        return float(s)
-    except ValueError:
         return None
 
 

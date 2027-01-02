@@ -7,8 +7,30 @@ SCRIPT_DIR="$(dirname "$0")"
 SCRIPT_DIR="$(cd "${SCRIPT_DIR}" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
+# Every line of the profile without its comment and without blank lines, so a
+# block list and a nested value count. A '#' starts a comment only at the start of
+# a line or after a space, and never inside a quoted value. A quote opens a value
+# only after a space, '[', '{' or ',', so an apostrophe in a word does not.
 extract() {
-    grep -E '^[a-z_]+:' "$1" | sed 's/[[:space:]]*#.*//' | sed 's/[[:space:]]*$//'
+    awk '
+    {
+        quote = ""
+        out = $0
+        for (i = 1; i <= length($0); i++) {
+            c = substr($0, i, 1)
+            prev = i > 1 ? substr($0, i - 1, 1) : " "
+            if (quote != "") {
+                if (c == quote) quote = ""
+            } else if ((c == "\"" || c == sq) && index(" \t[{,", prev)) {
+                quote = c
+            } else if (c == "#" && (prev == " " || prev == "\t")) {
+                out = substr($0, 1, i - 1)
+                break
+            }
+        }
+        sub(/[ \t\r]+$/, "", out)
+        if (out != "") print out
+    }' sq="'" "$1"
 }
 
 check_pair() {
