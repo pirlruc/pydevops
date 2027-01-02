@@ -28,8 +28,25 @@ runs:
         if command -v gzip >/dev/null 2>&1; then
           exit 0
         fi
-        apt-get update -qq
-        apt-get install -y --no-install-recommends gzip
+        if [ "$(id -u)" -eq 0 ]; then
+          apt-get update -qq
+          apt-get install -y --no-install-recommends gzip
+          exit 0
+        fi
+        # Job containers run without root (PDO-SEC-01), so apt-get is not possible.
+        # tar -z only runs 'gzip -d'; a Python stand-in does that.
+        python="$(command -v python3 || command -v python || true)"
+        if [ -z "${python}" ]; then
+          echo "::error::The image has neither gzip nor Python, and the job is not root: add gzip to the image"
+          exit 1
+        fi
+        shim="${RUNNER_TEMP}/gzip-stand-in"
+        mkdir -p "${shim}"
+        printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "${python}" \
+          "${GITHUB_ACTION_PATH}/../../../scripts/gzip_decompress.py" >"${shim}/gzip"
+        chmod +x "${shim}/gzip"
+        echo "${shim}" >>"${GITHUB_PATH}"
+        echo "::notice::No gzip in the image; a Python stand-in unpacks the uv archive"
     - id: uv_version
       name: Read pinned installer version file
       shell: bash

@@ -44,6 +44,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - The static tools leave out virtual environments, `build/`, `dist/`, `node_modules/`, `docs/guardrails` and nested git checkouts. jscpd kept only its last `--ignore`, so `.venv` was scanned (PDO-BUG-02).
 - The scheduled mode of `python-scripts.yml` stages each module at its own path, treats `*_test.py` as a test, and creates the folder of an `also_copy` file (PDO-ALSOCOPY-001).
 - A warning during the import of `conftest.py` no longer fails the Hypothesis profile gate (PDO-PROFILEOUT-001).
+- `setup-uv-python` runs `apt-get` for gzip only as root. A non-root job in an image without gzip unpacks uv through a Python stand-in for `gzip -d`, so the static, supply-chain and test jobs run in the published `ci-python` image as `container_user` (PDO-SEC-01).
+- `ci-python` Debian installs gzip and the current jq package; the old jq pin was gone from the package index, so the image did not build.
 - The threshold drift check compares block lists, nested values and quoted `#`; the mutation gate refuses a boolean count; `scripts.radon_metrics` can be imported first; the vendored profiles carry the keys of guardrails 1.25.3.
 
 ## [4.1.0] - 2026-12-23

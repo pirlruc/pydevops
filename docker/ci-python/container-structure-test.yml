@@ -23,6 +23,11 @@ commandTests:
     command: "jq"
     args: ["--version"]
     exitCode: 0
+  # setup-uv unpacks uv with tar -z, and the job is not root (PDO-SEC-01).
+  - name: gzip
+    command: "sh"
+    args: ["-c", "command -v gzip"]
+    exitCode: 0
   - name: "no setuid or setgid files"
     command: "sh"
     args:
