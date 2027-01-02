@@ -16,7 +16,9 @@ INPUT = {
 
 
 def _reusable() -> dict[str, dict[Any, Any]]:
-    parsed = {p.name: yaml.safe_load(p.read_text(encoding='utf-8')) for p in WORKFLOWS.glob('*.yml')}
+    parsed = {
+        p.name: yaml.safe_load(p.read_text(encoding='utf-8')) for p in WORKFLOWS.glob('*.yml')
+    }
     return {
         name: data
         for name, data in parsed.items()
@@ -26,7 +28,9 @@ def _reusable() -> dict[str, dict[Any, Any]]:
 
 def test_the_scan_finds_the_reusable_workflows() -> None:
     """The other tests check something (CI-035)."""
-    assert {'python-quality.yml', 'python-release.yml', 'common-supply-chain.yml'} <= set(_reusable())
+    assert {'python-quality.yml', 'python-release.yml', 'common-supply-chain.yml'} <= set(
+        _reusable()
+    )
 
 
 def test_every_reusable_workflow_declares_the_input() -> None:

@@ -28,14 +28,14 @@ on:
         default: .
       devops_repository:
         description: >-
-          DevOps owner/name. Required for callers other than pirlruc/pydevops.
+          DevOps owner/name. Required unless the caller is this repository.
           Must match the uses pin (CI-034).
         required: false
         type: string
         default: ""
       devops_ref:
         description: >-
-          DevOps git ref. Required for callers other than pirlruc/pydevops.
+          DevOps git ref. Required unless the caller is this repository.
           Must match the uses pin (CI-034). Use a commit SHA or a release tag.
         required: false
         type: string
@@ -128,13 +128,17 @@ jobs:
         env:
           INPUT_DEVOPS_REPO: ${{ inputs.devops_repository }}
           INPUT_DEVOPS_REF: ${{ inputs.devops_ref }}
+          JOB: ${{ toJSON(job) }}
         run: |
           set -euo pipefail
           repo="${INPUT_DEVOPS_REPO:-}"
           ref="${INPUT_DEVOPS_REF:-}"
           # github.workflow_ref is the caller workflow, not this file (CI-034).
           if [ -z "${repo}" ] || [ -z "${ref}" ]; then
-            if [ "${GITHUB_REPOSITORY}" = "pirlruc/pydevops" ]; then
+            # The repository that holds this file, whoever owns it. github.*
+            # names the caller; the job context names the workflow.
+            self="$(jq -r '.workflow_repository // ""' <<< "${JOB}")"
+            if [ "${GITHUB_REPOSITORY}" = "${self}" ]; then
               repo="${repo:-${GITHUB_REPOSITORY}}"
               ref="${ref:-${GITHUB_SHA}}"
             else

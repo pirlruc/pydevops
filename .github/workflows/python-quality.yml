@@ -44,14 +44,14 @@ on:
         default: '[]'
       devops_repository:
         description: >
-          DevOps owner/name. Required for callers other than pirlruc/pydevops.
+          DevOps owner/name. Required unless the caller is this repository.
           Must match the uses pin (CI-034). github.workflow_ref is the caller, not this file.
         type: string
         default: ''
         required: false
       devops_ref:
         description: >
-          DevOps git ref. Required for callers other than pirlruc/pydevops.
+          DevOps git ref. Required unless the caller is this repository.
           Must match the uses pin (CI-034). Prefer a commit SHA.
         type: string
         default: ''
@@ -201,12 +201,12 @@ on:
         default: '[]'
       devops_repository:
         description: >
-          DevOps owner/name. Required unless this repo is pirlruc/pydevops (CI-034).
+          DevOps owner/name. Required unless the caller is this repository (CI-034).
         type: string
         default: ''
       devops_ref:
         description: >
-          DevOps git ref matching the uses pin. Required unless this repo is pirlruc/pydevops.
+          DevOps git ref matching the uses pin. Required unless the caller is this repository.
         type: string
         default: ''
       working_directory:
@@ -262,6 +262,7 @@ jobs:
         env:
           INPUT_DEVOPS_REPO: ${{ inputs.devops_repository }}
           INPUT_DEVOPS_REF: ${{ inputs.devops_ref }}
+          JOB: ${{ toJSON(job) }}
           INPUT_CONTAINER_USER: ${{ inputs.container_user || '1001:1001' }}
           INPUT_PYTHON_VERSION: ${{ inputs.python_version }}
           INPUT_PYTHON_VERSIONS: ${{ inputs.python_versions }}
@@ -273,7 +274,10 @@ jobs:
           ref="${INPUT_DEVOPS_REF:-}"
           # github.workflow_ref is the caller workflow, not this reusable file (CI-034).
           if [ -z "${repo}" ] || [ -z "${ref}" ]; then
-            if [ "${GITHUB_REPOSITORY}" = "pirlruc/pydevops" ]; then
+            # The repository that holds this file, whoever owns it. github.*
+            # names the caller; the job context names the workflow.
+            self="$(jq -r '.workflow_repository // ""' <<< "${JOB}")"
+            if [ "${GITHUB_REPOSITORY}" = "${self}" ]; then
               repo="${repo:-${GITHUB_REPOSITORY}}"
               ref="${ref:-${GITHUB_SHA}}"
             else
