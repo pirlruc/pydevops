@@ -6,7 +6,8 @@ The coverage JSON report names the modules, so the caller's
 ``[tool.coverage.run]`` is the only list of exclusions. Radon's ``cc -j`` and
 ``mi -j`` output for the same folder gives the metrics. A module that the report
 names and radon did not measure fails, and so does an empty report (CI-035).
-A module can keep a lower MI floor that the caller's deviation records.
+A module can keep a lower MI floor only when the caller's
+``docs/guardrail-deviations.yml`` records it.
 
 Run from the DevOps checkout::
 
@@ -23,6 +24,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from scripts.deviation_records import unrecorded
 from scripts.org_thresholds import ThresholdError, require_python_floors
 
 
@@ -341,14 +343,28 @@ def main(argv: Sequence[str] | None = None) -> int:
         type=Path,
         help='file with one authored module path per line; each must be in the report',
     )
+    parser.add_argument(
+        '--deviations',
+        type=Path,
+        default=Path('docs/guardrail-deviations.yml'),
+        help='deviations file that records each floor below the profile',
+    )
     args = parser.parse_args(argv)
     try:
         authored = args.authored.read_text(encoding='utf-8').splitlines() if args.authored else []
         floors = require_python_floors(args.profile)
         metrics = (read_object(args.cc), read_object(args.mi))
-        found = report_failures(
-            read_object(args.report), metrics, floors, dict(args.recorded_mi), authored
-        )
+        found = [
+            *unrecorded(
+                args.recorded_mi,
+                args.deviations,
+                'min_maintainability_index',
+                floors['min_maintainability_index'],
+            ),
+            *report_failures(
+                read_object(args.report), metrics, floors, dict(args.recorded_mi), authored
+            ),
+        ]
     except (OSError, ValueError, KeyError, ThresholdError) as exc:
         found = [f'cannot check the floors: {exc!r}']
     for item in found:

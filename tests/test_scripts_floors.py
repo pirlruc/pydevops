@@ -183,7 +183,14 @@ def test_main_prints_one_error_line_per_failure(
 ) -> None:
     """Exit 1 and print a workflow error annotation."""
     write_json(tmp_path / 'mi.json', {'a.py': {'mi': 30.0}})
-    assert sf.main([*inputs, '--recorded-mi', 'a.py=35']) == 1
+    record = tmp_path / 'deviations.yml'
+    record.write_text(
+        'deviations:\n  - id: PY-CPLX-002\n    key: min_maintainability_index\n'
+        '    repo_value: 35\n    approved_by: x\n    review: 2999-01-01\n',
+        encoding='utf-8',
+    )
+    argv = [*inputs, '--deviations', str(record), '--recorded-mi', 'a.py=35']
+    assert sf.main(argv) == 1
     assert capsys.readouterr().out.splitlines()[1:] == [
         '::error::PY-CPLX-002: a.py: MI 30.00 < 35',
         '::error::PY-CPLX-002: average MI 30.00 < 60',

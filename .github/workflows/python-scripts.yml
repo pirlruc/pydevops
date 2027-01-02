@@ -67,8 +67,10 @@ on:
         default: docs/guardrails/python/profile.thresholds.yml
       recorded_mi:
         description: >-
-          PATH=VALUE lines: a lower MI floor for one module that the caller's
-          docs/guardrail-deviations.yml records
+          PATH=VALUE lines: a lower MI floor for one module. A value below the
+          profile fails unless the repository's docs/guardrail-deviations.yml has
+          an approved, unexpired entry with key min_maintainability_index and a
+          repo_value at or below it.
         type: string
         default: ''
       mutation_exclude:

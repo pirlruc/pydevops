@@ -14,6 +14,7 @@
 #                dead-code checks; coverage leaves them out through [tool.coverage.run]
 #   PROFILE      Python profile thresholds (default docs/guardrails/python/profile.thresholds.yml)
 #   RECORDED_MI  PATH=VALUE lines, a lower MI floor that a deviation records
+#   DEVIATIONS   that record (default docs/guardrail-deviations.yml of the repository)
 set -euo pipefail
 
 : "${DEVOPS:?DEVOPS must name the pydevops checkout}"
@@ -31,6 +32,13 @@ if [ ! -f "${profile}" ]; then
 fi
 devops="$(cd -- "${DEVOPS}" && pwd)"
 profile="$(cd -- "$(dirname -- "${profile}")" && pwd)/$(basename -- "${profile}")"
+
+root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+deviations="${DEVIATIONS:-${root}/docs/guardrail-deviations.yml}"
+case "${deviations}" in
+/*) ;;
+*) deviations="${PWD}/${deviations}" ;;
+esac
 
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
@@ -79,5 +87,5 @@ while IFS= read -r line; do
 done <<<"${RECORDED_MI:-}"
 (cd "${devops}" && python -m scripts.scripts_floors "${work}/coverage.json" \
     --cc "${work}/cc.json" --mi "${work}/mi.json" --profile "${profile}" \
-    --authored "${work}/authored" "${recorded[@]}")
+    --authored "${work}/authored" --deviations "${deviations}" "${recorded[@]}")
 echo "python scripts gates ok"
