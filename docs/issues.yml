@@ -2574,3 +2574,177 @@ milestones:
             verification:
               - check_workflow_jobs passes
               - The local CI passes
+      - id: PDO-ACTIONTEST-001
+        status: open
+        title: Test a Python composite action with a shared workflow
+        overview:
+          problem: 'A composite action written in Python has unit tests, but its `action.yml` needs
+            a run on a runner. Each repository writes its own job for that: start a mock server, run
+            `uses: ./`, and check what arrived. No shared workflow does it.'
+          goal: A reusable workflow starts a mock service of the caller, runs the action in the checkout,
+            and runs a check script of the caller.
+        decision: In the context of composite actions in Python, facing a copied self-test job in
+          each repository, we decided to offer one reusable self-test, to achieve the same timeout,
+          permissions and clean-up everywhere, accepting that the inputs of the action are passed
+          as one JSON value or through a caller fixture.
+        acceptance_criteria:
+          - The workflow takes a start command, a health URL and a check command
+          - It runs the action once with success and once with an expected failure
+          - The mock service stops also after a failure
+          - 'If GitHub cannot pass free inputs to `uses: ./`, the Epic records the reason and the
+            documentation shows the job to copy'
+        guardrail_refs:
+          - CI-019
+          - PY-TEST-007
+        tasks:
+          - id: PDO-ACTIONTEST-001-T1
+            status: open
+            title: Test whether a reusable can run the action of its caller, then build it or record
+              why not
+            instructions:
+              files:
+                - .github/workflows/
+                - docs/
+            verification:
+              - A fixture action passes, and the same action with a planted error fails
+              - A masked input is not in the log
+      - id: PDO-MUTPROFILE-001
+        status: open
+        title: Let python-mutation read a profile from a private submodule
+        overview:
+          problem: The mutation workflow takes the path of a threshold profile. When that profile
+            is in a private submodule, the job cannot check it out, because its only token is for
+            the DevOps checkout. Callers keep a copy of the floor and a drift check for it.
+          goal: A caller can pass a token that is used only to check out its submodules, so the floor
+            comes from the pinned profile.
+        decision: In the context of a mutation gate whose floor is in a private profile, facing callers
+          that copy the number, we decided on an optional secret for the caller's submodules, to achieve
+          one source for the floor, accepting one more secret to pass in weekly jobs.
+        acceptance_criteria:
+          - With the secret, the job checks out submodules and reads the profile from the pinned path
+          - Without it, the job behaves as today
+          - The token is not kept in the git configuration while the mutants run
+        guardrail_refs:
+          - CI-022
+          - CI-025
+        tasks:
+          - id: PDO-MUTPROFILE-001-T1
+            status: open
+            title: Add the secret and the submodule checkout
+            instructions:
+              files:
+                - .github/workflows/python-mutation.yml
+            verification:
+              - A call with the secret reads a floor from a private submodule
+              - The token is absent from the environment and from .git/config in the mutation step
+      - id: PDO-OWNPKG-001
+        status: open
+        title: Let the license gate leave out the caller's own package by exact name
+        overview:
+          problem: SC-LIC-005 says that a repository under a copyleft licence matches its own package
+            by name. The licence gate has no input for that. When the deny list holds the licence
+            of the repository itself, for example AGPL-3.0-only, the SBOM entry of the project fails
+            the gate. The caller must then keep its own package out of the SBOM or drop an entry of
+            the org list, and SC-LIC-005 forbids the second.
+          goal: The gate accepts the exact name of the caller's own package and reports it as left
+            out. Every other package is still compared with the whole list.
+        decision: In the context of copyleft repositories that use the deny list, facing a gate that
+          rejects the project's own licence, we decided to propose an input with the exact name of
+          the own package, to achieve the full deny list for third parties, accepting one more input.
+        architecture:
+          target: ''
+          modules:
+            - '`python-quality.yml`'
+            - '`scripts/license_gate.py` (this repository has its own copy of the script)'
+        acceptance_criteria:
+          - The input takes one exact name. A pattern is refused
+          - A third-party package with the same licence still fails
+          - The job summary names the package that was left out
+          - A name that is not in the SBOM fails, so a rename cannot leave a dead exemption
+          - An empty input behaves as today
+        guardrail_refs:
+          - SC-LIC-004
+          - SC-LIC-005
+        tasks:
+        - id: PDO-OWNPKG-001-T1
+          status: open
+          title: Add an input with the exact name of the caller's own package
+          instructions:
+            files:
+            - .github/workflows/python-quality.yml
+            - scripts/license_gate.py
+          verification:
+          - A pattern is refused, and a name that is not in the SBOM fails
+          - A third-party package with the same licence still fails
+          - The job summary names the package that was left out, and an empty input behaves as today
+          guardrail_refs:
+          - SC-LIC-004
+          - SC-LIC-005
+      - id: PDO-PROFILEOUT-001
+        status: open
+        title: Read the Hypothesis profile result even when Python prints a warning
+        overview:
+          problem: '`ci_run_quality.sh` writes the standard output and the error output of `hypothesis_profile_check.py`
+            to one file. The gate reads only the first line. When a dependency prints a warning first,
+            the gate fails and shows the warning, although the profile is correct.'
+          goal: The gate reads the result of the check and nothing else.
+        decision: In the context of the Hypothesis profile gate, facing warnings that hide the result,
+          we decided to keep the error output apart from the result, to achieve a gate that fails
+          only for a wrong profile, accepting one more output file.
+        acceptance_criteria:
+          - A warning on the error output does not change the result
+          - A real failure of the check still fails the gate and shows its reason
+        guardrail_refs:
+          - PY-TEST-004
+        tasks:
+          - id: PDO-PROFILEOUT-001-T1
+            status: open
+            title: Separate the two outputs and add a test with a warning
+            instructions:
+              files:
+                - scripts/ci_run_quality.sh
+                - scripts/quality_gates/gates_hygiene.py
+                - tests/test_hygiene_script.py
+                - tests/test_gates_hygiene.py
+            verification:
+              - A test project whose import prints a warning passes with a correct profile
+              - The same project fails with a profile that is not derandomized
+      - id: PDO-WORKSPACE-001
+        status: open
+        title: Let the hygiene gates read a uv workspace
+        overview:
+          problem: '`vulture_deptry_gate` and `hypothesis_profile` read one package at the repository
+            root. In a uv workspace, deptry needs the dependencies of each member and the Hypothesis
+            profile lives in the conftest of each member, so a caller turns both gates off and writes
+            its own job.'
+          goal: Both gates check every member of a uv workspace.
+        decision: In the context of repositories with several Python packages, facing gates that see
+          only the root, we decided on an input that lists the member folders, to achieve one shared
+          gate for both layouts, accepting a longer run for each member.
+        architecture:
+          target: '- **Modules impacted:**'
+          modules:
+            - '- **source_adr:**'
+        acceptance_criteria:
+          - An empty input keeps today's behaviour
+          - A fixture workspace fails when one member has an unused dependency
+          - A fixture workspace fails when one member has tests without the profile
+        guardrail_refs:
+          - PY-QUAL-003
+          - PY-TEST-004
+        tasks:
+          - id: PDO-WORKSPACE-001-T1
+            status: open
+            title: Let the hygiene gates read a uv workspace
+            instructions:
+              files:
+                - .github/workflows/python-quality.yml
+                - scripts/hypothesis_profile_check.py
+                - scripts/ci_run_quality.sh
+            verification:
+              - An empty input keeps today's behaviour
+              - A fixture workspace fails when one member has an unused dependency
+              - A fixture workspace fails when one member has tests without the profile
+            guardrail_refs:
+              - PY-QUAL-003
+              - PY-TEST-004
