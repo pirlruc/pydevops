@@ -1,6 +1,8 @@
 """deptry runs in each member of a uv workspace (PDO-DES-01, PY-QUAL-003)."""
 
 import json
+import runpy
+import sys
 from pathlib import Path
 
 import pytest
@@ -96,3 +98,15 @@ def test_without_deptry_writes_none(
     output = tmp_path / 'deptry.json'
     assert wd.main(['--root', str(tmp_path), '--output', str(output)]) == 1
     assert 'deptry not installed' in capsys.readouterr().err
+
+
+def test_module_entry_point(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The script runs as a program, as the security phase calls it."""
+    _workspace(tmp_path, ['a'])
+    output = tmp_path / 'deptry.json'
+    argv = ['workspace_deptry.py', '--root', str(tmp_path), '--output', str(output)]
+    monkeypatch.setattr(sys, 'argv', argv)
+    with pytest.raises(SystemExit) as done:
+        runpy.run_path(str(Path(wd.__file__)), run_name='__main__')
+    assert done.value.code == 0
+    assert output.is_file()
