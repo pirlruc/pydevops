@@ -7,7 +7,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 
 | Item | Value |
 |------|-------|
-| Branch | `main`. Latest release **5.0.0** (PR #429, 2027-01-02); its `ci-python` digests follow in a write-back. The repo is public. |
+| Branch | `main`. Latest release **5.0.1** (PR #465, 2027-01-02): the reusables default to the ci-python 5.0.0 image. 5.0.0 (PR #429) is the major. The repo is public. |
 | `docs/guardrails` | tag **1.25.3** → `766ecdc1ba800c2e387363c84f0e68f74ece227e` |
 | `.github/scaffold` | tag **1.25.4** → `dc4d338a0062671ee3e21fb945ca6c7edddd2408` |
 | commondevops caller pin | v6.36.1 `2773fc57e3d6676584008f00a633f1a1950cedda`, one pin in every workflow (CI-034), `python-release.yml` publishing through `common-release-sign` included. `ops-repo-ci` runs `check_rescan_parity`, `check_vendored_copies` and `run_dependabot_policy`; it reads the private scaffold with `GUARDRAILS_READ_TOKEN` as `scaffold_token` |
@@ -236,4 +236,4 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
   commondevops 5.4.1, and containerdevops 6.3.0. braces GHSA-vfj7-8cjw-p6xm
   is ignored until 2027-01-31.
 
-*Last updated: 2027-01-02 — release 5.0.0 (PR #429) and its ci-python digests: PDO-AUDIT22-001, PDO-NJORD-001 T1–T3, PDO-PIN-019; next: PDO-JSCPDBUMP-001-T2, PDO-NJORD-001-T4 after the transfer.*
+*Last updated: 2027-01-02 — release 5.0.0 (PR #429) and 5.0.1 with its ci-python digests (PR #465): PDO-AUDIT22-001, PDO-NJORD-001 T1–T3, PDO-PIN-019; next: PDO-JSCPDBUMP-001-T2, PDO-NJORD-001-T4 after the transfer.*
