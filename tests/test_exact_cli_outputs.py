@@ -389,6 +389,7 @@ def test_ci_summary_phrases_and_full_empty(tmp_path: Path, monkeypatch: pytest.M
     assert seen[-1][2] == {'encoding': 'utf-8', 'errors': 'replace'}
 
 
+@pytest.mark.usefixtures('no_org_deny_list')
 def test_license_hits_and_main(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -433,7 +434,7 @@ def test_license_hits_and_main(
     err = capsys.readouterr().err
     assert err == 'No SPDX SBOM at quality-output/sbom-spdx.json; license gate fails closed.\n'
     assert ('SPDX_SBOM_PATH', 'quality-output/sbom-spdx.json') in seen_env
-    assert ('LICENSE_DENY_LIST', '[]') in seen_env
+    assert ('LICENSE_DENY_LIST', None) in seen_env
 
     sbom = tmp_path / 'sbom.json'
     sbom.write_text(

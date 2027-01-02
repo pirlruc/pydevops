@@ -4,6 +4,8 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
   QUALITY_OUTPUT_DIR: ${{ github.workspace }}/quality-output
   CONSUMER_THRESHOLDS: ${{ github.workspace }}/${{ inputs.working_directory }}/docs/guardrails/python/profile.thresholds.yml
+  # Records of the caller for a value looser than the org one. The gates run in .devops.
+  GUARDRAIL_DEVIATIONS: ${{ github.workspace }}/docs/guardrail-deviations.yml
   VULTURE_DEPTRY_GATE: ${{ inputs.vulture_deptry_gate }}
   HYPOTHESIS_PROFILE: ${{ inputs.hypothesis_profile }}
 on:
@@ -25,8 +27,9 @@ on:
         type: boolean
         default: false
       license_deny_list:
-        description: JSON array of license substrings to forbid (SPDX SBOM).
-          Default is the org SC-LIC-001 list. GPL is omitted because it matches LGPL.
+        description: JSON array of SPDX ids to forbid (SPDX SBOM). Default is the
+          org SC-LIC-001 list. Adding entries is free; a list that drops an org
+          entry needs a docs/guardrail-deviations.yml entry with key license_deny_list.
         type: string
         default: '["AGPL-3.0", "SSPL-1.0", "BUSL-1.1", "Commons-Clause", "CC-BY-NC"]'
       license_allow_list:

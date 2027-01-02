@@ -36,7 +36,6 @@ jobs:
       strictness_level: High
       docstring_format: Google
       enable_dast: false
-      license_deny_list: '["GPL-3.0-only"]'
     secrets:
       caller_pat: ${{ secrets.caller_pat }}
 ```

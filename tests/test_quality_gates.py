@@ -264,6 +264,7 @@ def test_maintainability_high_limit(tmp_out: Path) -> None:
     assert not passed
 
 
+@pytest.mark.usefixtures('no_org_deny_list')
 def test_license_gate_dedupes_multiple_patterns_per_package(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -285,6 +286,7 @@ def test_license_gate_dedupes_multiple_patterns_per_package(
     assert 'gpl' in err and 'gpl-3.0' in err
 
 
+@pytest.mark.usefixtures('no_org_deny_list')
 def test_license_gate_invalid_sbom_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Malformed SPDX JSON yields a distinct exit code."""
     from scripts import license_gate
@@ -296,6 +298,7 @@ def test_license_gate_invalid_sbom_json(monkeypatch: pytest.MonkeyPatch, tmp_pat
     assert license_gate.main() == 3
 
 
+@pytest.mark.usefixtures('no_org_deny_list')
 def test_license_gate_hits(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """license_gate returns 1 when a denied license matches."""
     from scripts import license_gate

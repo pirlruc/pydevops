@@ -6,6 +6,10 @@ suffix (see ``license_expression``). The allow list, when non-empty, must cover
 each asserted license. Empty allow + empty deny means the gate runs but denies
 nothing. An SBOM that is missing or has no package list fails (CI-035).
 
+A caller deny list can add entries. It must cover every entry of the org
+``license_deny_list``, or a deviation with that ``key`` records the shorter list
+as ``repo_value`` (``GUARDRAIL_DEVIATIONS`` names the file).
+
 Run from the DevOps checkout: ``python -m scripts.license_gate``.
 """
 
@@ -18,7 +22,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from scripts.license_expression import allowed, denied
+from scripts.deviation_records import caller_deviations, list_items, recorded_values
+from scripts.license_expression import allowed, denied, names
 
 _UNKNOWN = ('NOASSERTION', 'NONE')
 
@@ -45,7 +50,7 @@ def _parse_deny_list(raw: str) -> list[str]:
 
 
 def _parse_yaml_bracket_list(text: str, key: str) -> list[str] | None:
-    """Parse ``key: []`` or ``key: ["MIT"]`` from a thresholds YAML file."""
+    """Parse ``key: []`` or ``key: ["MIT"]``; None when the key is absent or unreadable."""
     match = re.search(
         rf'^{re.escape(key)}:\s*(\[[^\]]*\])\s*(?:#.*)?$',
         text,
@@ -56,7 +61,7 @@ def _parse_yaml_bracket_list(text: str, key: str) -> list[str] | None:
     try:
         return _parse_string_list(match.group(1), key)
     except (json.JSONDecodeError, ValueError):
-        return []
+        return None
 
 
 def load_allow_list_from_thresholds(path: Path) -> list[str]:
@@ -122,13 +127,50 @@ class LicensePolicyError(ValueError):
         self.code = code
 
 
+def _org_deny_list() -> list[str]:
+    """Return the org deny list of the vendored profile, failing closed (CI-022)."""
+    path = _thresholds_path()
+    text = path.read_text(encoding='utf-8') if path.is_file() else ''
+    org = _parse_yaml_bracket_list(text, 'license_deny_list')
+    if org is None:
+        raise LicensePolicyError(f'CI-022: no readable license_deny_list in {path}')
+    return org
+
+
+def _covers(deny_l: list[str], entries: list[str]) -> bool:
+    """Whether each of ``entries`` is named by an entry of ``deny_l``."""
+    return all(any(names(entry, wanted) for entry in deny_l) for wanted in entries)
+
+
+def _require_org_entries(deny_l: list[str]) -> None:
+    """Fail when the list drops an org entry that no deviation records.
+
+    A record holds when the list still covers everything in its ``repo_value``.
+    """
+    dropped = [entry for entry in _org_deny_list() if not _covers(deny_l, [entry])]
+    if not dropped:
+        return
+    records = recorded_values(caller_deviations(), 'license_deny_list')
+    if any(_covers(deny_l, list_items(value)) for value in records):
+        return
+    raise LicensePolicyError(
+        f'SC-LIC-001: license_deny_list drops the org entries {", ".join(dropped)}, and no '
+        'approved, unexpired entry of docs/guardrail-deviations.yml with key '
+        'license_deny_list records this list',
+        code=1,
+    )
+
+
 def _policy_lists() -> tuple[list[str], list[str]]:
     """Load deny/allow lists from env or vendored YAML."""
-    raw = os.environ.get('LICENSE_DENY_LIST', '[]')
+    raw = os.environ.get('LICENSE_DENY_LIST')
     try:
-        deny_l = _parse_deny_list(raw)
+        deny_l = _org_deny_list() if raw is None else _parse_deny_list(raw)
+    except LicensePolicyError:
+        raise
     except (json.JSONDecodeError, ValueError) as e:
         raise LicensePolicyError(f'Invalid LICENSE_DENY_LIST: {e}') from e
+    _require_org_entries(deny_l)
 
     raw_allow = os.environ.get('LICENSE_ALLOW_LIST')
     try:

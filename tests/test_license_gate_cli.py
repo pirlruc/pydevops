@@ -13,6 +13,8 @@ import pytest
 
 from scripts import license_gate
 
+pytestmark = pytest.mark.usefixtures('no_org_deny_list')
+
 ROOT = Path(__file__).resolve().parent.parent
 DENY = '["AGPL-3.0", "GPL-2.0-only"]'
 
