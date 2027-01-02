@@ -128,6 +128,13 @@ runs:
         cd "$WS/$WD"
         # scripts/** is the top-level tooling directory. A package named scripts is scanned.
         excludes=(--exclude .devops --exclude 'scripts/**')
+        # Dependencies, build output and submodules are not the caller's code (PDO-BUG-02).
+        trees="$(bash "${GITHUB_ACTION_PATH}/../../../scripts/third_party_trees.sh" .)"
+        while IFS= read -r tree; do
+          if [ -n "${tree}" ]; then
+            excludes+=(--exclude "${tree}")
+          fi
+        done <<<"${trees}"
         if [ -n "${GENERATED}" ]; then
           # Commas, spaces, and line breaks all separate entries (PDO-LISTALL-001).
           mapfile -t _gen_items < <(printf '%s\n' "${GENERATED}" | tr ', \t\r' '[\n*4]' | sed '/^$/d')

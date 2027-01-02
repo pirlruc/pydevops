@@ -111,6 +111,7 @@ def test_ruff_action_checks_every_generated_line(tmp_path: Path) -> None:
             'OUT': str(app / 'out'),
             'TMP': str(tmp_path),
             'GENERATED': 'gen\n../escape',
+            'GITHUB_ACTION_PATH': str(RUFF_ACTION.parent),
         }
     )
     result = subprocess.run(
