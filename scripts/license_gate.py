@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Fail if SPDX SBOM violates SC-LIC-001 deny-list or allow-list policy.
 
-Deny list is a case-insensitive substring match (legacy). Allow list, when
-non-empty, requires each asserted SPDX license to match at least one allow
-pattern. Empty allow + empty deny means the gate runs but denies nothing.
+Deny and allow entries match whole SPDX ids, or the start of an id before a
+suffix (see ``license_expression``). The allow list, when non-empty, must cover
+each asserted license. Empty allow + empty deny means the gate runs but denies
+nothing. An SBOM that is missing or has no package list fails (CI-035).
+
+Run from the DevOps checkout: ``python -m scripts.license_gate``.
 """
 
 from __future__ import annotations
@@ -14,6 +17,10 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
+
+from scripts.license_expression import allowed, denied
+
+_UNKNOWN = ('NOASSERTION', 'NONE')
 
 
 def _parse_string_list(raw: str, env_name: str) -> list[str]:
@@ -60,43 +67,40 @@ def load_allow_list_from_thresholds(path: Path) -> list[str]:
     return parsed or []
 
 
-def _declared_license(pkg: Any) -> str | None:
-    """Return the package license expression, or None when absent or NOASSERTION."""
+def _declared_licenses(pkg: Any) -> list[str]:
+    """Return the known license fields of a package.
+
+    Syft puts NOASSERTION in ``licenseConcluded`` and the license in
+    ``licenseDeclared``, so each field is read on its own.
+    """
     if not isinstance(pkg, dict):
-        return None
-    lic = pkg.get('licenseConcluded') or pkg.get('licenseDeclared') or ''
-    if not lic or lic == 'NOASSERTION':
-        return None
-    return str(lic)
+        return []
+    fields = (pkg.get(key) for key in ('licenseConcluded', 'licenseDeclared'))
+    return list(dict.fromkeys(str(value) for value in fields if value and value not in _UNKNOWN))
 
 
-def _deny_hit(pkg: dict[str, Any], lic: str, deny_l: list[str]) -> str | None:
-    """Describe a package whose license matches a deny pattern, else None."""
-    matched = [d for d in deny_l if d and d in lic.lower()]
-    if not matched:
+def _deny_hit(pkg: Any, deny_l: list[str]) -> str | None:
+    """Describe a package with a license that the deny list names, else None."""
+    known = _declared_licenses(pkg)
+    found = {entry for value in known for entry in denied(value, deny_l)}
+    if not found:
         return None
-    pat = ', '.join(f"'{m}'" for m in matched)
-    return f'{pkg.get("name", "?")}: {lic} (matched deny pattern(s) {pat})'
+    pat = ', '.join(f"'{m}'" for m in deny_l if m in found)
+    return f'{pkg.get("name", "?")}: {" / ".join(known)} (matched deny pattern(s) {pat})'
 
 
 def _find_license_hits(packages: list[Any], deny_l: list[str]) -> list[str]:
     """Collect human-readable hit strings for packages matching any deny pattern."""
-    hits: list[str] = []
-    for pkg in packages:
-        lic = _declared_license(pkg)
-        hit = _deny_hit(pkg, lic, deny_l) if lic else None
-        if hit:
-            hits.append(hit)
-    return hits
+    return [hit for pkg in packages if (hit := _deny_hit(pkg, deny_l)) is not None]
 
 
 def _find_allow_misses(packages: list[Any], allow_l: list[str]) -> list[str]:
-    """Collect packages whose license matches no allow-list pattern."""
+    """Collect packages with a license that the allow list does not cover."""
     misses: list[str] = []
     for pkg in packages:
-        lic = _declared_license(pkg)
-        if lic and not any(a and a in lic.lower() for a in allow_l):
-            misses.append(f'{pkg.get("name", "?")}: {lic} (not on license_allow_list)')
+        known = _declared_licenses(pkg)
+        if not all(allowed(value, allow_l) for value in known):
+            misses.append(f'{pkg.get("name", "?")}: {" / ".join(known)} (not on license_allow_list)')
     return misses
 
 
@@ -154,9 +158,10 @@ def main() -> int:
         print(f'Invalid SPDX JSON at {sbom}: {e}', file=sys.stderr)
         return 3
 
-    packages = data.get('packages', [])
+    packages = data.get('packages') if isinstance(data, dict) else None
     if not isinstance(packages, list):
-        packages = []
+        print(f'{sbom} has no package list, so no license was checked', file=sys.stderr)
+        return 3
     return _check_packages(packages, deny_l, allow_l)
 
 
@@ -178,3 +183,7 @@ def _check_packages(packages: list[Any], deny_l: list[str], allow_l: list[str]) 
         _print_findings('Licenses not on SC-LIC-001 allow-list:', misses)
         return 1
     return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())  # pragma: no cover

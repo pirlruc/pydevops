@@ -855,7 +855,7 @@ jobs:
           DEVOPS_ROOT: ${{ github.workspace }}/.devops
         run: |
           uv run --python "${UV_PYTHON}" --directory "${DEVOPS_ROOT}" \
-            python scripts/license_gate.py
+            python -m scripts.license_gate
       - id: evaluate-gates
         name: Evaluate configured quality gates
         continue-on-error: true
