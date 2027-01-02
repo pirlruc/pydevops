@@ -69,6 +69,11 @@ on:
       checkout_token:
         description: Token for a private DevOps checkout. github.token otherwise.
         required: false
+      guardrails_token:
+        description: >-
+          Read token for the private submodule that holds the profile. Only that
+          submodule is checked out, and a failure fails the job (CI-022).
+        required: false
 
 concurrency:
   group: >-
@@ -141,6 +146,13 @@ jobs:
           token: ${{ secrets.checkout_token || github.token }}
           path: .devops
           persist-credentials: false
+      # Does nothing without the token. No later step sees it (CI-025).
+      - name: Check out the profile submodule
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          GUARDRAILS_TOKEN: ${{ secrets.guardrails_token }}
+          PROFILE: ${{ inputs.profile }}
+        run: bash "${GITHUB_WORKSPACE}/.devops/scripts/checkout_profile_submodule.sh"
       - name: Read the pinned uv version
         id: uv_version
         run: bash .devops/.github/dependencies/emit-uv-version.sh

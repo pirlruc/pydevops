@@ -10,6 +10,7 @@
 # Environment:
 #   DEVOPS       pydevops checkout, for scripts_floors.py (required)
 #   SCRIPTS      folder of the scripts (default scripts)
+#   LINT_FOLDERS more folders for ruff and the format check, one per line
 #   EXCLUDE      vendored module paths, one per line, left out of the docstring and
 #                dead-code checks; coverage leaves them out through [tool.coverage.run]
 #   PROFILE      Python profile thresholds (default docs/guardrails/python/profile.thresholds.yml)
@@ -56,9 +57,23 @@ from pathlib import Path
 from scripts.org_thresholds import require_python_floors
 print(require_python_floors(Path(sys.argv[1]))["doc_coverage"])' "${profile}")"
 
+lint=("${scripts}")
+while IFS= read -r folder; do
+    folder="${folder#./}"
+    folder="${folder%/}"
+    if [ -z "${folder}" ]; then
+        continue
+    fi
+    if [ ! -d "${folder}" ]; then
+        echo "::error::CI-035: the lint folder '${folder}' does not exist"
+        exit 1
+    fi
+    lint+=("${folder}")
+done <<<"${LINT_FOLDERS:-}"
+
 echo "==> ruff (PY-QUAL-001, PY-DOC-002)"
-ruff check "${scripts}"
-ruff format --check "${scripts}"
+ruff check "${lint[@]}"
+ruff format --check "${lint[@]}"
 
 echo "==> mypy (PY-RUN-005)"
 mypy

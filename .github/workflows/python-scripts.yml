@@ -9,7 +9,8 @@
 # PY-CPLX-002). A local check runs the same file (CI-008).
 # mode: scheduled is for a schedule or workflow_dispatch, never a pull request:
 # pip-audit on every lock (PY-SEC-004, CI-029) and the mutation score in
-# scripts/python_scripts_mutation.sh (PY-TEST-005).
+# scripts/python_scripts_mutation.sh (PY-TEST-005). The audit input adds the
+# pip-audit run to mode: gates.
 name: Python Scripts (Reusable)
 on:
   workflow_call:
@@ -46,6 +47,18 @@ on:
         description: Folder of the scripts and their tests, relative to working_directory
         type: string
         default: scripts
+      lint_folders:
+        description: >-
+          More folders for ruff and the format check, one per line, relative to
+          working_directory. A folder that does not exist fails.
+        type: string
+        default: ''
+      audit:
+        description: >-
+          Also run pip-audit on every lock in mode gates. Mode scheduled always
+          runs it. pip-audit has to be in the locks.
+        type: boolean
+        default: false
       exclude:
         description: >-
           Vendored module paths, one per line, left out of the docstring and
@@ -97,6 +110,11 @@ on:
     secrets:
       checkout_token:
         description: Token for a private DevOps checkout. github.token otherwise.
+        required: false
+      guardrails_token:
+        description: >-
+          Read token for the private submodule that holds the profile. Only that
+          submodule is checked out, and a failure fails the job (CI-022).
         required: false
 
 concurrency:
@@ -179,6 +197,13 @@ jobs:
             .github/dependencies
             scripts
           persist-credentials: false
+      # Does nothing without the token. No later step sees it (CI-025).
+      - name: Check out the profile submodule
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          GUARDRAILS_TOKEN: ${{ secrets.guardrails_token }}
+          PROFILE: ${{ inputs.profile }}
+        run: bash "${GITHUB_WORKSPACE}/.devops/scripts/checkout_profile_submodule.sh"
       - name: Read the pinned uv version
         id: uv_version
         run: bash .devops/.github/dependencies/emit-uv-version.sh
@@ -213,13 +238,14 @@ jobs:
         working-directory: ${{ inputs.working_directory }}
         env:
           SCRIPTS: ${{ inputs.scripts }}
+          LINT_FOLDERS: ${{ inputs.lint_folders }}
           EXCLUDE: ${{ inputs.exclude }}
           PROFILE: ${{ inputs.profile }}
           RECORDED_MI: ${{ inputs.recorded_mi }}
         run: DEVOPS="${GITHUB_WORKSPACE}/.devops" bash "${GITHUB_WORKSPACE}/.devops/scripts/python_scripts_gates.sh"
       # An advisory can appear without a code change (CI-029).
       - name: Audit every lock
-        if: inputs.mode == 'scheduled'
+        if: inputs.mode == 'scheduled' || inputs.audit
         working-directory: ${{ inputs.working_directory }}
         env:
           LOCKS: ${{ inputs.locks }}
