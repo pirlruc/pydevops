@@ -3108,6 +3108,24 @@ milestones:
               - No reusable compares the repository with a literal owner/name
             guardrail_refs:
               - CI-034
+          - id: PDO-NJORD-001-T4
+            status: open
+            title: Rewrite the owner on the move branch and merge it after the transfer
+            description: >-
+              The local branch feature-njordlabs-move changes pirlruc/<ops repo>,
+              pirlruc/forseti-report-action and ghcr.io/pirlruc to the NjordLabs
+              names and keeps pirlruc/guardrails, github-scaffold and methodologies.
+              It is pushed only after the owner transfers the repositories, and its
+              pins take the SHAs that commondevops and containerdevops have then.
+            instructions:
+              files:
+                - .github/workflows/
+                - README.md
+            verification:
+              - A case-insensitive search for pirlruc finds only the three documentation repositories
+              - The local CI passes on the branch
+            guardrail_refs:
+              - CI-018
       - id: PDO-PIN-019
         status: open
         title: Pin commondevops v6.36.1 and upload the scan reports
