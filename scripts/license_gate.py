@@ -10,6 +10,13 @@ A caller deny list can add entries. It must cover every entry of the org
 ``license_deny_list``, or a deviation with that ``key`` records the shorter list
 as ``repo_value`` (``GUARDRAIL_DEVIATIONS`` names the file).
 
+``LICENSE_OWN_PACKAGE`` names the caller's own package, which both lists leave
+out. A name that is not in the SBOM fails.
+
+The deny matching and the own package follow ``license_gate.py`` of commondevops.
+This gate stays here for the allow list and the deviation record, which that one
+does not have (``tests/test_license_parity.py``).
+
 Run from the DevOps checkout: ``python -m scripts.license_gate``.
 """
 
@@ -24,6 +31,7 @@ from typing import Any
 
 from scripts.deviation_records import caller_deviations, list_items, recorded_values
 from scripts.license_expression import allowed, denied, names
+from scripts.license_own_package import is_exact_name, without_own_package
 
 _UNKNOWN = ('NOASSERTION', 'NONE')
 
@@ -184,7 +192,7 @@ def _policy_lists() -> tuple[list[str], list[str]]:
 
 
 def main() -> int:
-    """Entry point: SPDX path plus deny/allow lists from env or thresholds YAML."""
+    """Entry point: SPDX path, own package and deny/allow lists from env or thresholds YAML."""
     sbom = Path(os.environ.get('SPDX_SBOM_PATH', 'quality-output/sbom-spdx.json'))
     try:
         deny_l, allow_l = _policy_lists()
@@ -192,6 +200,15 @@ def main() -> int:
         print(str(e), file=sys.stderr)
         return e.code
 
+    own = os.environ.get('LICENSE_OWN_PACKAGE', '')
+    if not is_exact_name(own):
+        print(f'LICENSE_OWN_PACKAGE is one exact package name, not {own!r}', file=sys.stderr)
+        return 2
+    return _check_sbom(sbom, own, deny_l, allow_l)
+
+
+def _check_sbom(sbom: Path, own: str, deny_l: list[str], allow_l: list[str]) -> int:
+    """Check the packages of one SBOM, without the own package when it is named."""
     if not sbom.is_file():
         print(f'No SPDX SBOM at {sbom}; license gate fails closed.', file=sys.stderr)
         return 1
@@ -206,6 +223,9 @@ def main() -> int:
     if not isinstance(packages, list):
         print(f'{sbom} has no package list, so no license was checked', file=sys.stderr)
         return 3
+    if own and (packages := without_own_package(packages, own)) is None:
+        print(f'The own package {own!r} is not in the SBOM', file=sys.stderr)
+        return 1
     return _check_packages(packages, deny_l, allow_l)
 
 

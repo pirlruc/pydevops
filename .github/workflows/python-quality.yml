@@ -42,6 +42,13 @@ on:
         description: JSON array of SPDX allow-list patterns (SC-LIC-001). Empty keeps deny-list-only.
         type: string
         default: '[]'
+      license_own_package:
+        description: >-
+          Exact name of the caller's own package in the SBOM, which the license
+          gate leaves out (SC-LIC-004, SC-LIC-005). A name that is not in the
+          SBOM fails.
+        type: string
+        default: ''
       devops_repository:
         description: >
           DevOps owner/name. Required unless the caller is this repository.
@@ -199,6 +206,9 @@ on:
       license_allow_list:
         type: string
         default: '[]'
+      license_own_package:
+        type: string
+        default: ''
       devops_repository:
         description: >
           DevOps owner/name. Required unless the caller is this repository (CI-034).
@@ -890,6 +900,7 @@ jobs:
           SPDX_SBOM_PATH: ${{ env.QUALITY_OUTPUT_DIR }}/sbom-spdx.json
           LICENSE_DENY_LIST: ${{ inputs.license_deny_list }}
           LICENSE_ALLOW_LIST: ${{ inputs.license_allow_list }}
+          LICENSE_OWN_PACKAGE: ${{ inputs.license_own_package }}
           UV_PYTHON: "3.13"
           DEVOPS_ROOT: ${{ github.workspace }}/.devops
         run: |
