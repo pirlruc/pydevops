@@ -3130,7 +3130,7 @@ milestones:
             guardrail_refs:
               - CI-018
       - id: PDO-PIN-019
-        status: open
+        status: done
         title: Pin commondevops v6.36.1 and upload the scan reports
         overview:
           problem: The pin is v6.33.0, no scan report reaches the findings server, and an unused
