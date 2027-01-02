@@ -2856,7 +2856,7 @@ milestones:
               - CI-008
           - id: PDO-AUDIT22-001-T8
             status: done
-            title: Delete the vendored copies that nothing runs (PDO-DES-02)
+            title: Delete the vendored suppression checker copies that nothing runs (PDO-DES-02)
             instructions:
               files:
                 - scripts/vendored_modules.txt

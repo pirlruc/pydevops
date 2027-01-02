@@ -75,6 +75,7 @@ branch = true
 omit = [
     "tests/*",
     "scripts/lint-doc-links.py",
+    "scripts/validate-yaml.py",
 ]
 source = ["scripts", "src/devops_quality"]
 
@@ -90,7 +91,7 @@ verbose = 1
 
 [tool.mypy]
 files = ["scripts", "src/devops_quality", "tests"]
-exclude = "lint-doc-links\\.py$"
+exclude = "(lint-doc-links|validate-yaml)\\.py$"
 mypy_path = "src"
 python_version = "3.13"
 strict = true

@@ -1,1 +1,2 @@
 scripts/lint-doc-links.py
+scripts/validate-yaml.py

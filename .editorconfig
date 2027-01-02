@@ -25,3 +25,7 @@ indent_size = 4
 
 [*.jsonc]
 indent_size = 4
+
+# github-scaffold sync owns this file and writes it with tabs; shfmt reads this.
+[scripts/check-submodule-pins.sh]
+indent_style = tab
