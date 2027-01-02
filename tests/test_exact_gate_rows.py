@@ -210,6 +210,10 @@ def test_default_python_floors_exact() -> None:
         'min_maintainability_index': 40.0,
         'avg_maintainability_index': 60.0,
         'lint_exception_max_days': 14.0,
+        'type_coverage_min': 95.0,
+        'imprecision_lt_percent': 25.0,
+        'any_exprs_per_kloc_lt': 1.0,
+        'vuln_high_max': 0.0,
     }
     assert SELF_CI_MAX_CYCLOMATIC == 5.0
     assert self_ci_max_cyclomatic({'max_cyclomatic_complexity': 8.0}) == 5.0
