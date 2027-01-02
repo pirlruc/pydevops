@@ -82,7 +82,8 @@ on:
       also_copy:
         description: >-
           Scheduled mode: paths, one per line, that the tests read, copied next to
-          the staged code
+          the staged code. A file or a folder, at any depth, relative to
+          working_directory; an absolute path, ".." or a double quote fails.
         type: string
         default: ''
       python_version:

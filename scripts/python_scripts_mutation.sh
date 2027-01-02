@@ -4,8 +4,9 @@
 # with mutmut and pytest on PATH. It is not a pull-request gate.
 #
 # mutmut names a module after its path and drops only a leading src/. The tests
-# import flat names, so the authored modules are staged under src/ and the tests
-# and conftest.py under tests/, in a temporary folder.
+# import names relative to the scripts folder, so the authored modules are staged
+# under src/ and the tests (test_*.py, *_test.py) and conftest.py under tests/,
+# each at its path below the scripts folder, in a temporary folder.
 # Environment:
 #   DEVOPS            pydevops checkout, for mutmut_score_gate.py (required)
 #   SCRIPTS           folder of the scripts (default scripts)
@@ -47,9 +48,12 @@ lines "${MUTATION_EXCLUDE:-}" >>"${work}/skip"
 find "${scripts}" -name '*.py' | sort | { grep -vxF -f "${work}/skip" || true; } >"${work}/staged"
 while IFS= read -r path; do
     case "$(basename -- "${path}")" in
-    test_*.py | conftest.py) cp -- "${path}" "${work}/tests/" ;;
-    *) cp -- "${path}" "${work}/src/" ;;
+    test_*.py | *_test.py | conftest.py) tree=tests ;;
+    *) tree=src ;;
     esac
+    target="${work}/${tree}/${path#"${scripts}/"}"
+    mkdir -p "$(dirname -- "${target}")"
+    cp -- "${path}" "${target}"
 done <"${work}/staged"
 if [ -z "$(ls -A "${work}/src")" ] || [ -z "$(ls -A "${work}/tests")" ]; then
     echo "::error::CI-035: '${scripts}' has no module or no test to mutate"
@@ -66,6 +70,11 @@ while IFS= read -r path; do
     esac
     mkdir -p "${work}/$(dirname -- "${path}")"
     cp -R -- "${path}" "${work}/${path}"
+    # mutmut 3.10.0 copies an also_copy file into mutants/ with shutil.copy2 and
+    # does not make its folder, so the folder is made here (PDO-ALSOCOPY-001).
+    # The fix is on mutmut's main branch and in no release yet (3.10.0 is the
+    # latest on 2027-01-02); remove this once the caller locks a release with it.
+    mkdir -p "${work}/mutants/$(dirname -- "${path}")"
     copies="${copies:+${copies}, }\"${path}\""
 done < <(lines "${ALSO_COPY:-}")
 

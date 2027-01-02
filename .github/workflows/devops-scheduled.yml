@@ -79,6 +79,8 @@ jobs:
       working_directory: fixtures/flat
       locks: tools.txt
       profile: profile.thresholds.yml
+      # A file in a folder, which a test reads (PDO-ALSOCOPY-001).
+      also_copy: data/expected.txt
       devops_repository: pirlruc/pydevops
       devops_ref: ${{ github.sha }}
       concurrency_suffix: scheduled-scripts
