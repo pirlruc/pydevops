@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 
 - Every reusable workflow takes `runs_on`, default `"ubuntu-24.04"` (PDO-NJORD-001).
+- `python-quality.yml` takes `license_own_package`: the license gate leaves out the caller's own package, matched by its exact name, as the commondevops gate does (SC-LIC-004, PDO-DES-01).
 - `python-release.yml` takes `sign` and `attest`; `python-mutation.yml` takes `uv_workspace`; `python-quality.yml` takes `container_user`.
 - `python-scripts.yml` uploads `python-scripts-reports-*` with `bandit.json` and `pip-audit.json`, and the shield writes `semgrep.json`.
 - This repository sends its scan reports to DefectDojo through commondevops `common-scan-upload` on a push to `main`, a manual run and the weekly run, while the variable `DEFECTDOJO_URL` is set (CI-071, CMN-SCANUPLOAD-002). The fixture reports stay out, because the fixtures hold findings on purpose.
@@ -25,6 +26,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Breaking.** A `recorded_mi` value below `min_maintainability_index` fails unless `docs/guardrail-deviations.yml` has an approved, unexpired entry with that `key` and a `repo_value` at or below it (PY-CPLX-002, CI-067).
 - **Breaking.** A `license_deny_list` that drops an org entry, including `[]`, fails unless `docs/guardrail-deviations.yml` has an approved, unexpired entry with `key: license_deny_list` whose `repo_value` the list covers. Remove the input to keep the org list (SC-LIC-001, CI-067).
 - **Breaking.** `type_coverage_min`, `imprecision_lt_percent`, `any_exprs_per_kloc_lt` and `vuln_high_max` are read from the profile. A caller profile that holds them sets them on any tier, and a value looser than guardrails 1.25.3 needs a deviation with that `key` (PDO-AUDIT22-001).
+- **Breaking.** A coverage, complexity, maintainability or docstring floor of a caller profile that is looser than the org one fails unless `docs/guardrail-deviations.yml` has an approved, unexpired entry with that `key` and a `repo_value` that covers it. This holds for `python-quality.yml` and for the `profile` of `python-scripts.yml`. Stricter floors need no record (PDO-AUDIT22-001-T20).
 - The quality comment of a pull request is updated in place.
 - The Dependabot uv cooldown is 8 days, and the two pip entries attach the git registry with `insecure-external-code-execution: allow` (SC-DEP-005).
 - The seven vendored copies of the suppression checker, which nothing ran, are deleted. The workflows run the pinned one.

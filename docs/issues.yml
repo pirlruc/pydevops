@@ -2941,8 +2941,13 @@ milestones:
             guardrail_refs:
               - PY-QUAL-001
           - id: PDO-AUDIT22-001-T14
-            status: open
+            status: rejected
             title: Use the commondevops license gate (PDO-DES-01)
+            resolution: >-
+              Checked against commondevops v6.36.1. Its license_gate.py has no allow-list check,
+              which license_allow_list of python-quality.yml needs, and no deviation record check
+              for a deny list that drops an org entry (T16). The local gate stays, and T21 gives
+              both gates one matching rule.
             instructions:
               files:
                 - .github/workflows/python-quality.yml
@@ -3019,6 +3024,35 @@ milestones:
               - uv run pytest tests/test_workspace_deptry.py tests/test_workflow_duplicates.py
             guardrail_refs:
               - PY-QUAL-003
+          - id: PDO-AUDIT22-001-T20
+            status: done
+            title: A floor looser than the org profile needs a deviation record
+            instructions:
+              files:
+                - scripts/deviation_records.py
+                - scripts/quality_gates/config.py
+                - scripts/scripts_floors.py
+                - tests/test_floor_records.py
+            verification:
+              - uv run pytest tests/test_floor_records.py
+            guardrail_refs:
+              - PY-TEST-002
+              - PY-CPLX-001
+              - CI-067
+          - id: PDO-AUDIT22-001-T21
+            status: done
+            title: Leave the own package out and keep the commondevops matching rule (PDO-DES-01)
+            instructions:
+              files:
+                - scripts/license_gate.py
+                - scripts/license_own_package.py
+                - .github/workflows/python-quality.yml
+                - tests/test_license_parity.py
+            verification:
+              - uv run pytest tests/test_license_parity.py
+            guardrail_refs:
+              - SC-LIC-004
+              - SC-LIC-005
       - id: PDO-NJORD-001
         status: open
         title: Prepare the move to NjordLabs

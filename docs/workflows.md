@@ -17,7 +17,8 @@ install, mypy, and coverage floors are skipped. Protobuf generation and extra
 services such as Postgres stay on the caller. When
 `docs/guardrails/python/profile.thresholds.yml` is in the app checkout, coverage,
 complexity, maintainability, and docstring floors come from that file; a missing
-key fails closed. If the file is absent, the strictness enum is the fallback.
+key fails closed, and so does a floor looser than the org one without a deviation (see
+**Deny list and capped values**). If the file is absent, the strictness enum is the fallback.
 Semgrep error-level findings fail Medium and High (PY-SEC-002). A repository of
 flat scripts with no package calls [`python-scripts.yml`](#python-scriptsyml)
 instead of `python-quality`. The caller job must grant the permission union in
@@ -103,6 +104,7 @@ GitHub Releases are **`python-release.yml`**, not this workflow. A caller grants
 | `docstring_format`    | string  | no       | `Google`                | `Google` \| `Numpy` \| `Pep257` — Ruff pydocstyle convention matches the name; **Pep257** uses pydoclint `--style=sphinx` (pydoclint has no pep257 mode; Google/NumPy section layouts conflict with pep257-focused Ruff) |
 | `enable_dast`         | boolean | no       | `false`                 | Runs ZAP + Locust job after quality                                                                                                                                                                                      |
 | `license_deny_list`   | string  | no       | org SC-LIC-001 list     | JSON array of SPDX ids, each matched as a whole id. Default names AGPL-3.0, SSPL-1.0, BUSL-1.1, Commons-Clause, and CC-BY-NC. Adding entries is free; dropping an org entry needs a deviation, see **Deny list and capped values** below |
+| `license_own_package` | string  | no       | empty                   | Exact name of the caller's own package in the SBOM, which the license gate leaves out (SC-LIC-004, SC-LIC-005). A name that is not in the SBOM fails; a pattern or a list is refused |
 | `working_directory`   | string  | no       | `.`                     | App subdirectory with `pyproject.toml` / package                                                                                                                                                                         |
 | `python_version`      | string  | no       | `3.13`                  | Install and static-analysis interpreter. Also the test leg whose coverage the report reads                                                                                                                               |
 | `python_versions`     | string  | no       | `["3.13"]`              | JSON array of extra test interpreters, each `3.N`. `python_version` is added when it is missing                                                                                                                          |
@@ -157,11 +159,24 @@ cap of High are `type_coverage_min`, `imprecision_lt_percent`, `any_exprs_per_kl
 caller profile that holds one of these keys sets that value on any tier, so Low and Medium
 callers with a full org profile get the org caps. A profile without the key keeps the tier.
 
+The coverage, complexity, maintainability and docstring floors of a caller profile are
+`statement_coverage`, `branch_coverage`, `doc_coverage`, `max_cyclomatic_complexity`,
+`avg_cyclomatic_complexity`, `min_maintainability_index` and `avg_maintainability_index`. The
+profile of [`python-scripts.yml`](#python-scriptsyml) follows the same rule. A stricter value
+needs no record.
+
 A value looser than the org profile, and a `license_deny_list` that drops an org entry, fail
 unless `docs/guardrail-deviations.yml` of the caller records them. The entry has `key` (the
 profile key, such as `license_deny_list` or `any_exprs_per_kloc_lt`), `repo_value` (the value,
 or the shortest list the caller may pass), `approved_by`, and a `review` date that has not
 passed. A deny entry that is broader than an org entry (`BUSL` for `BUSL-1.1`) covers it.
+
+#### License gate and the commondevops gate
+
+Deny entries and `license_own_package` behave as in `scripts/license_gate.py` of commondevops
+v6.36.1 (`tests/test_license_parity.py` holds its verdicts). This repository keeps its own copy
+because that gate has no `license_allow_list` check, and no deviation check for a deny list that
+drops an org entry.
 
 Pylint scans the working directory with `src` and `tests` (when present) on `PYTHONPATH`, the
 way pytest finds them, so `import conftest` in a test is not an import error. Pylint walks the
@@ -316,7 +331,9 @@ project instead.
   complexity of each block and the average (PY-CPLX-001), and the maintainability index of each
   module and the average (PY-CPLX-002). `[tool.coverage.run]` `omit` is the only list of
   exclusions. An empty report, a report without branch data, a module that radon did not measure,
-  and a `recorded_mi` entry for a module the report does not name all fail (CI-035).
+  and a `recorded_mi` entry for a module the report does not name all fail (CI-035). A floor of
+  `profile` looser than the org one fails without a deviation (see **Deny list and capped
+  values**).
 - A local check runs the same script with the tools on `PATH` (CI-008):
 
   ```bash
