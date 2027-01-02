@@ -1,5 +1,7 @@
 # DevOps Quality-as-a-Service
 
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 Reusable GitHub Actions quality gates for Python projects.
 
 The workflows use uv, Ruff, Pylint, Mypy, coverage, an SBOM, and SAST. DAST is optional.
@@ -86,3 +88,7 @@ Configure [Trusted Publishing](https://docs.pypi.org/trusted-publishers/) for th
 PyPI, create a **`pypi`**
 [environment](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment)
 with any required approvals, then run **Publish to PyPI** via **`workflow_dispatch`**.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

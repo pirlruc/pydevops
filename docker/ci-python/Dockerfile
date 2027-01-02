@@ -23,7 +23,7 @@ LABEL org.opencontainers.image.title="ci-python" \
       org.opencontainers.image.description="Python quality toolchain: uv, quality CLIs, jscpd, syft, grype, cloc, jq. Debian 13. Non-root 1000:1000, linux/amd64." \
       org.opencontainers.image.source="https://github.com/pirlruc/pydevops" \
       org.opencontainers.image.vendor="pirlruc" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="Apache-2.0"
 
 ENV PATH="/opt/quality/bin:/opt/jscpd/node_modules/.bin:/usr/local/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \

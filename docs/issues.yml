@@ -3076,7 +3076,7 @@ milestones:
           - CI-034
         tasks:
           - id: PDO-NJORD-001-T1
-            status: open
+            status: done
             title: Move the licence to Apache-2.0
             instructions:
               files:

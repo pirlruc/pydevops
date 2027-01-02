@@ -17,6 +17,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- **Breaking.** The licence of the repository, the package and the `ci-python` image changes from MIT to Apache-2.0, with a `NOTICE` file (PDO-NJORD-001-T1, SC-LIC-003).
 - **Breaking.** `python-quality.yml` runs its job containers as `container_user` (default `1001:1001`) instead of root, so `app_install_command` cannot use `apt-get` or write outside the workspace and `HOME`. A test job with `test_compose_file` stays root. The shield no longer downloads gitleaks when the image lacks it (PDO-SEC-01).
 - **Breaking.** `python-release.yml` needs a committed `uv.lock`, a tag equal to the project version and metadata that passes `twine check --strict`. It signs and publishes through commondevops `common-release-sign`, so a release gains `.sigstore.json` files and a `.sha256` for the SBOM, and a published asset is never replaced (PDO-BUG-04, SC-SIGN-001).
 - **Breaking.** The SBOM in the quality bundle is `sbom-cdx.json`, not `sbom-cyclonedx.json`.
