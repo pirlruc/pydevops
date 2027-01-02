@@ -2891,7 +2891,10 @@ milestones:
               - SC-DEP-005
               - SC-DEP-006
           - id: PDO-AUDIT22-001-T10
-            status: open
+            status: done
+            resolution: >-
+              Release 5.0.0 sets the project version and every concrete example pin to the
+              release. tests/test_release_pins.py compares them with the newest CHANGELOG section.
             title: Set the package version and the README example pins at release (PDO-BUG-08) (workflow)
             instructions:
               files:
@@ -3127,7 +3130,7 @@ milestones:
             guardrail_refs:
               - CI-018
       - id: PDO-PIN-019
-        status: open
+        status: done
         title: Pin commondevops v6.36.1 and upload the scan reports
         overview:
           problem: The pin is v6.33.0, no scan report reaches the findings server, and an unused
@@ -3193,7 +3196,10 @@ milestones:
               - CI-034
               - REL-PUB-002
           - id: PDO-PIN-019-T4
-            status: open
+            status: done
+            resolution: >-
+              The owner set the variable and the Cloudflare pair on 2027-01-02. The first main run
+              after PR #429 (53296299733) uploaded zizmor, gitleaks, semgrep and pip-audit reports.
             title: Set DEFECTDOJO_URL and check the first upload on main
             description: Set the repository variable DEFECTDOJO_URL and, behind Cloudflare Access,
               the secrets CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET.

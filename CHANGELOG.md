@@ -5,6 +5,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [5.0.0] - 2027-01-02
+
 ### Added
 
 - The `ci-python` publish and the Hub Overview push leave Docker Hub out, with a notice, when its secrets are not set or the variable `DOCKERHUB_PUBLISH` is `false`. With the secrets set, Docker Hub is published as before (REL-PUB-002).
@@ -41,6 +43,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- The project version and the example pins in the README, `docs/workflows.md` and `examples/` name the release; a test compares them with this file (PDO-BUG-08).
 - The static tools leave out virtual environments, `build/`, `dist/`, `node_modules/`, `docs/guardrails` and nested git checkouts. jscpd kept only its last `--ignore`, so `.venv` was scanned (PDO-BUG-02).
 - The scheduled mode of `python-scripts.yml` stages each module at its own path, treats `*_test.py` as a test, and creates the folder of an `also_copy` file (PDO-ALSOCOPY-001).
 - A warning during the import of `conftest.py` no longer fails the Hypothesis profile gate (PDO-PROFILEOUT-001).
