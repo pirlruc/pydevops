@@ -10,7 +10,8 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 | Branch | `feature-wave22` (local, not pushed). Latest release **4.1.0**. The repo is public. |
 | `docs/guardrails` | tag **1.25.3** → `766ecdc1ba800c2e387363c84f0e68f74ece227e` |
 | `.github/scaffold` | tag **1.25.4** → `dc4d338a0062671ee3e21fb945ca6c7edddd2408` |
-| commondevops caller pin | v6.33.0 `f7932e71ccde0323e83423dc58a2633d8d1a6341`, one pin in every workflow (CI-034), `python-release.yml` publishing through `common-release-sign` included. `ops-repo-ci` runs `check_rescan_parity` and `check_vendored_copies` |
+| commondevops caller pin | v6.36.1 `2773fc57e3d6676584008f00a633f1a1950cedda`, one pin in every workflow (CI-034), `python-release.yml` publishing through `common-release-sign` included. `ops-repo-ci` runs `check_rescan_parity`, `check_vendored_copies` and `run_dependabot_policy`; it reads the private scaffold with `GUARDRAILS_READ_TOKEN` as `scaffold_token` |
+| Shield and supply-chain images | ci-lint 6.36.0 in `python-quality.yml`, ci-supply-chain 6.36.0-debian in `common-supply-chain.yml` |
 | containerdevops caller pin | **6.27.0** `ddad4e921bbc52089d9b18ca6f1886cf6a3065ef` in `ci-python-image.yml` (container-image-pipeline), `hub-description.yml` and the registry sweep |
 | ci-python in `python-quality.yml` | `4.0.2` linux/amd64 `sha256:92eca37f…` (ships vulture 2.16 and jscpd 5.4.3; one uid and gid 1000 entry), signed by the containerdevops pipeline. `ops-repo-ci` fails when a pin is not the newest release digest (`check_published_digests`). The rescans read the newest release and verify its signature |
 | Package version | **3.0.1** (`pyproject.toml`, not the release version) |
@@ -98,7 +99,7 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 - Pytest uses `.venv/bin/pytest` when the caller synced a workspace. The image's pytest does not see that install. Bandit skips `.venv` and `.github/scaffold`; those trees are not the caller's code. Radon, pylint, and ruff skip the top-level `scripts` directory. A package named `scripts` is scanned. `generated_paths` is the input for generated trees. The High line-precision ceiling is 25% because mypy counts PEP 695 type variables as imprecise lines. Any expressions stay on the any-exprs gate.
 
 - Mutmut 3 keeps a survived verdict until that mutant's result is cleared. Adding tests does not re-run mutants whose exit code is already stored. Clear survived (and no-test) entries in `mutants/scripts/**/*.meta` before `mutmut run` when the goal is to kill existing survivors. Killed results can stay cached.
-- Self-CI pins commondevops **v6.30.0**. The scaffold job needs `issues: read`. Scorecard and supply-chain jobs need `actions: read` for the nested SARIF upload. Omitting either is a workflow `startup_failure` with no jobs.
+- Self-CI pins commondevops **v6.36.1**. The scaffold job needs `issues: read`. Scorecard and supply-chain jobs need `actions: read` for the nested SARIF upload. Omitting either is a workflow `startup_failure` with no jobs.
 - `scripts/check-ci-local.sh` skips `threshold-drift` in the local runner (no token for the private guardrails) and runs `check-threshold-drift.sh` directly. The smoke call needs the private ci-python image; run the fixture by hand with a clean copy of this repository mounted at `/app/.devops` (the host `.venv` does not work in the container), The pinned ci-python 3.13.0 ships uv.
 - Docker on this host cannot mount `/tmp`, and its DNS sometimes times out (grype database, PyPI). Use `~/.cache/pydevops-local`, and rerun once before reading a failure as real.
 - A src-layout caller sets `[tool.pylint.main] source-roots = ["src"]`. The workflow's pylint cannot import the package otherwise and scores it about 5/10. `fixtures/quality` shows the setting, and `[tool.bandit] exclude_dirs` for test asserts.
@@ -146,8 +147,8 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 
 ## Suggested next work
 
-- PDO-AUDIT22-001: T7 closes after a second run on a pull request updates its comment; T10 is set at release; T14 (commondevops license gate) waits for the v6.36.0 pin. PDO-NJORD-001-T1 (licence) is the coordinator's.
-- The v6.36.0 pin step also: adds a `common-scan-upload` call (pattern `quality-bundle*`; `contents: read`, `actions: read`, `id-token: write`) where the repository has a findings server, since v6.36.0 reads `sbom-cdx.json` by ending and `pip_audit.json` and `bandit.json`.
+- PDO-PIN-019: T4 open. `upload-scans` runs only while the variable `DEFECTDOJO_URL` is set (secrets `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` behind Cloudflare Access). `GUARDRAILS_READ_TOKEN` needs contents read on github-scaffold. No new Dependabot pull request was open on 2027-01-02.
+- PDO-AUDIT22-001: T7 closes after a second run on a pull request updates its comment; T10 is set at release; T14 (commondevops license gate) can start now that the pin is v6.36.1; the caller floor record check (coverage, CC, MI) is also open for an app change. PDO-NJORD-001-T1 (licence) is the coordinator's.
 - Not yet run on GitHub: the non-root job containers, `python-release.yml` with common-release-sign (needs a tag), `runs_on` and the owner-free guard. The `smoke`, `package` and `scripts-smoke` jobs of the pull request cover the first and last two.
 - PDO-JSCPDBUMP-001-T2: run 53100390936 (5.4.3 to 5.4.4) fails at `create_pull_request` with 400 after a normal commit. Checked: the Dependabot entry has the same registry and cooldown as the entries that succeed; the folder holds only `package.json` and a lockfileVersion 3 lock; every npm run that had an update since jscpd 5 failed the same way, and the one npm pull request that opened (#57, jscpd 4) changed `package.json` only. The 5.x lock also moves eight platform optionalDependencies, which may be the trigger; unproven, and the server does not log the payload. Next experiment: take the npm entry out of `multi-ecosystem-groups`, or report the run to GitHub.
 - The license gate runs for the first time in the next release. Read the first caller results before moving callers, and say so in the release notes.
@@ -179,6 +180,7 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
 
 ## Recent history
 
+- 2027-01-02: PDO-PIN-019 on `feature-wave22`: commondevops v6.36.1, 6.36.0 image digests, the scan upload, and `qa-install-toolchain` deleted (PDO-TOOL-001-T1 names that file as history).
 - 2027-01-02: PDO-AUDIT22-001 on `feature-wave22`: the license gate runs, `recorded_mi` needs a deviation, flat-script staging keeps paths, guardrails 1.25.3 and scaffold 1.25.4.
 
 - 2026-12-22: **3.17.0**: `python-scripts.yml` with a gates mode (`scripts_floors.py`) and a scheduled mode (pip-audit, `python_scripts_mutation.sh`), `fixtures/flat`; commondevops v6.30.0 and containerdevops 6.25.0 pins; `image-guard` in the required job; the `ci-python` registry sweep in list mode.
@@ -231,4 +233,4 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
   commondevops 5.4.1, and containerdevops 6.3.0. braces GHSA-vfj7-8cjw-p6xm
   is ignored until 2027-01-31.
 
-*Last updated: 2027-01-02 — workflow-side fixes of PDO-AUDIT22-001 and PDO-NJORD-001 on feature-wave22, not pushed; next: commondevops v6.36.0 pin, PDO-JSCPDBUMP-001-T2.*
+*Last updated: 2027-01-02 — workflow-side fixes of PDO-AUDIT22-001 and PDO-NJORD-001 on feature-wave22, not pushed; next: PDO-PIN-019-T4, PDO-AUDIT22-001-T14, PDO-JSCPDBUMP-001-T2.*

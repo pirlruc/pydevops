@@ -10,6 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - Every reusable workflow takes `runs_on`, default `"ubuntu-24.04"` (PDO-NJORD-001).
 - `python-release.yml` takes `sign` and `attest`; `python-mutation.yml` takes `uv_workspace`; `python-quality.yml` takes `container_user`.
 - `python-scripts.yml` uploads `python-scripts-reports-*` with `bandit.json` and `pip-audit.json`, and the shield writes `semgrep.json`.
+- This repository sends its scan reports to DefectDojo through commondevops `common-scan-upload` on a push to `main`, a manual run and the weekly run, while the variable `DEFECTDOJO_URL` is set (CI-071, CMN-SCANUPLOAD-002).
 - `python-scripts.yml` takes `lint_folders` (more folders for ruff and the format check), `audit` (pip-audit in mode gates, off by default) and the optional secret `guardrails_token`, which checks out only the submodule that holds `profile` (PDO-SCRIPTSFIT-001).
 - `python-mutation.yml` takes the optional secret `guardrails_token` with the same meaning (PDO-MUTPROFILE-001).
 
@@ -27,6 +28,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - The quality comment of a pull request is updated in place.
 - The Dependabot uv cooldown is 8 days, and the two pip entries attach the git registry with `insecure-external-code-execution: allow` (SC-DEP-005).
 - The seven vendored copies of the suppression checker, which nothing ran, are deleted. The workflows run the pinned one.
+- Every commondevops pin moves from v6.33.0 to v6.36.1, and the ci-lint image of the shield job and the ci-supply-chain image of `common-supply-chain.yml` move to the 6.36.0 digests. `ops-repo-ci` gets `scaffold_token` and runs the Dependabot policy check (PDO-PIN-019).
+
+### Removed
+
+- The composite action `qa-install-toolchain`, which no workflow used and which downloaded syft and grype without `--fail` or a timeout, and its four syft and grype pin files. A caller that names it at `main` must stay on a release (PDO-PIN-019).
 
 ### Fixed
 

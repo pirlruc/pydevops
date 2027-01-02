@@ -3074,3 +3074,68 @@ milestones:
               - No reusable compares the repository with a literal owner/name
             guardrail_refs:
               - CI-034
+      - id: PDO-PIN-019
+        status: open
+        title: Pin commondevops v6.36.1 and upload the scan reports
+        overview:
+          problem: The pin is v6.33.0, no scan report reaches the findings server, and an unused
+            composite downloads two scanners without a failure check or a timeout.
+          goal: Every commondevops pin is v6.36.1, this repository sends its reports, and the
+            composite is gone.
+        decision: >-
+          In the context of the pydevops self-CI, facing new caller requirements of commondevops
+          v6.36, we decided to move all pins at once, upload the reports with common-scan-upload
+          and delete the unused composite, to achieve one pin and checked downloads only,
+          accepting that the upload stays off until DEFECTDOJO_URL is set.
+        acceptance_criteria:
+          - All commondevops pins are v6.36.1 and local CI passes
+          - A run on main uploads the reports once DEFECTDOJO_URL is set
+        guardrail_refs:
+          - CI-034
+          - CI-071
+          - SC-DEP-004
+        tasks:
+          - id: PDO-PIN-019-T1
+            status: done
+            title: Move the pins and image digests and meet the caller requirements
+            instructions:
+              files:
+                - .github/workflows/
+            verification:
+              - sh scripts/check-ci-local.sh
+            guardrail_refs:
+              - CI-034
+          - id: PDO-PIN-019-T2
+            status: done
+            title: Call common-scan-upload from devops-ci and devops-scheduled
+            instructions:
+              files:
+                - .github/workflows/devops-ci.yml
+                - .github/workflows/devops-scheduled.yml
+            verification:
+              - uv run pytest tests/test_scan_upload.py
+            guardrail_refs:
+              - CI-071
+          - id: PDO-PIN-019-T3
+            status: done
+            title: Delete the unused qa-install-toolchain composite
+            instructions:
+              files:
+                - .github/actions/
+                - .github/dependencies/
+            verification:
+              - python3 -m scripts.github_actions_pins --check
+            guardrail_refs:
+              - CI-039
+          - id: PDO-PIN-019-T4
+            status: open
+            title: Set DEFECTDOJO_URL and check the first upload on main
+            description: Set the repository variable DEFECTDOJO_URL and, behind Cloudflare Access,
+              the secrets CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET.
+            instructions:
+              files:
+                - .github/workflows/devops-ci.yml
+            verification:
+              - The upload-scans job of a main run logs an uploaded line for each report
+            guardrail_refs:
+              - CI-071
