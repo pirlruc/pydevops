@@ -188,4 +188,4 @@ def _check_packages(packages: list[Any], deny_l: list[str], allow_l: list[str]) 
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())  # pragma: no cover
+    raise SystemExit(main())

@@ -16,7 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Breaking.** A `recorded_mi` value below `min_maintainability_index` fails unless `docs/guardrail-deviations.yml` has an approved, unexpired entry with that `key` and a `repo_value` at or below it (PY-CPLX-002, CI-067).
 - The quality comment of a pull request is updated in place.
 - The Dependabot uv cooldown is 8 days, and the two pip entries attach the git registry with `insecure-external-code-execution: allow` (SC-DEP-005).
-- The eight vendored copies that nothing ran are deleted (`check_suppressions.py`, `suppression_*.py`, `validate-yaml.py`). The workflows run the pinned ones.
+- The seven vendored copies of the suppression checker, which nothing ran, are deleted. The workflows run the pinned one.
 
 ### Fixed
 

@@ -143,6 +143,7 @@ default-groups = ["dev", "scripts"]
 source_paths = ["scripts"]
 do_not_mutate = [
   "scripts/lint-doc-links.py",
+  "scripts/validate-yaml.py",
 ]
 pytest_add_cli_args = ["-c", "mutmut_pytest.ini", "-p", "no:cov"]
 # Tests read the composite actions under .github.

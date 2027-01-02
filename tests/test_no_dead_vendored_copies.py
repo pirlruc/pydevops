@@ -8,12 +8,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_the_only_vendored_script_is_the_one_the_scaffold_sync_keeps() -> None:
-    """The workflows run the pinned checker, so its copies were never run."""
+def test_the_only_vendored_scripts_are_the_ones_in_use() -> None:
+    """The workflows run the pinned checker, so its copies were never run.
+
+    validate-yaml.py is in use: the ops docs job runs it from ``scripts/``.
+    """
     assert (ROOT / 'scripts' / 'vendored_modules.txt').read_text(encoding='utf-8').split() == [
-        'scripts/lint-doc-links.py'
+        'scripts/lint-doc-links.py',
+        'scripts/validate-yaml.py',
     ]
-    dead = ['check_suppressions.py', 'validate-yaml.py']
+    dead = ['check_suppressions.py']
     dead += [path.name for path in (ROOT / 'scripts').glob('suppression_*.py')]
     assert [name for name in dead if (ROOT / 'scripts' / name).exists()] == []
 

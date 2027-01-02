@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -142,3 +143,15 @@ def test_the_allow_list_file_can_be_named(tmp_path: Path, monkeypatch: pytest.Mo
     monkeypatch.setenv('LICENSE_THRESHOLDS_PATH', str(profile))
     assert license_gate._thresholds_path() == profile
     assert license_gate.load_allow_list_from_thresholds(profile) == []
+
+
+def test_the_module_entry_point_exits_with_the_result_of_main(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``python -m scripts.license_gate`` returns what ``main`` returns."""
+    monkeypatch.setenv('SPDX_SBOM_PATH', str(tmp_path / 'absent.json'))
+    monkeypatch.setenv('LICENSE_DENY_LIST', DENY)
+    monkeypatch.delitem(sys.modules, 'scripts.license_gate')
+    with pytest.raises(SystemExit) as raised:
+        runpy.run_module('scripts.license_gate', run_name='__main__')
+    assert raised.value.code == 1
