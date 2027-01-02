@@ -71,6 +71,14 @@ on:
           Set this when the package owner is another account.
         type: string
         default: ''
+      container_user:
+        description: >-
+          Numeric uid, or uid:gid, that the job containers run as. It is the
+          account of the runner, which owns the workspace: 1001 on the hosted
+          Ubuntu runners. A self-hosted runner passes its own. Root is refused;
+          the test job runs as root only with test_compose_file.
+        type: string
+        default: '1001:1001'
       vulture_deptry_gate:
         description: >-
           Fail on dead code (vulture) and on an unused, missing, or transitive
@@ -244,6 +252,7 @@ jobs:
         env:
           INPUT_DEVOPS_REPO: ${{ inputs.devops_repository }}
           INPUT_DEVOPS_REF: ${{ inputs.devops_ref }}
+          INPUT_CONTAINER_USER: ${{ inputs.container_user || '1001:1001' }}
           INPUT_PYTHON_VERSION: ${{ inputs.python_version }}
           INPUT_PYTHON_VERSIONS: ${{ inputs.python_versions }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -278,6 +287,11 @@ jobs:
             exit 1
           fi
           # <<< devops_ref guard
+          # The value goes into docker options: one uid, optionally with a gid.
+          if [[ ! "${INPUT_CONTAINER_USER}" =~ ^[1-9][0-9]*(:[0-9]+)?$ ]]; then
+            echo "::error::container_user must be a numeric uid other than 0, not '${INPUT_CONTAINER_USER}'"
+            exit 1
+          fi
           echo "repository=${repo}" >> "${GITHUB_OUTPUT}"
           echo "ref=${ref}" >> "${GITHUB_OUTPUT}"
           python3 - <<'PY'
@@ -320,10 +334,11 @@ jobs:
       credentials:
         username: ${{ inputs.container_username || github.actor }}
         password: ${{ secrets.container_token || secrets.GITHUB_TOKEN }}
-      # ci-lint has no git and runs as uid 1000. Root can write the runner
-      # temp dir. The git mount is the same closure common-infra-lint uses.
+      # ci-lint has no git and runs as uid 1000, which cannot write the
+      # workspace; the runner's uid owns it. The git mount is the same closure
+      # common-infra-lint uses.
       options: >-
-        --user root
+        --user ${{ inputs.container_user || '1001:1001' }}
         -v /usr/bin/git:/usr/bin/git:ro
         -v /usr/lib/git-core:/usr/lib/git-core:ro
         -v /usr/lib/x86_64-linux-gnu/libcurl-gnutls.so.4:/usr/lib/x86_64-linux-gnu/libcurl-gnutls.so.4:ro
@@ -424,8 +439,9 @@ jobs:
       credentials:
         username: ${{ inputs.container_username || github.actor }}
         password: ${{ secrets.container_token || secrets.GITHUB_TOKEN }}
-      # The image runs as uid 1000, which cannot write the runner temp dir.
-      options: --user root
+      # The image runs as uid 1000, which cannot write the workspace; the
+      # runner's uid owns it (PDO-SEC-01).
+      options: --user ${{ inputs.container_user || '1001:1001' }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -523,8 +539,9 @@ jobs:
       credentials:
         username: ${{ inputs.container_username || github.actor }}
         password: ${{ secrets.container_token || secrets.GITHUB_TOKEN }}
-      # The image runs as uid 1000, which cannot write the runner temp dir.
-      options: --user root
+      # The image runs as uid 1000, which cannot write the workspace; the
+      # runner's uid owns it (PDO-SEC-01).
+      options: --user ${{ inputs.container_user || '1001:1001' }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -625,11 +642,14 @@ jobs:
       credentials:
         username: ${{ inputs.container_username || github.actor }}
         password: ${{ secrets.container_token || secrets.GITHUB_TOKEN }}
-      # The image runs as uid 1000, which cannot write the runner temp dir.
-      # The socket mount is present only when the caller starts Compose
-      # services. host-gateway reaches ports published on the runner.
-      # --network host conflicts with the runner's own network.
-      options: --user root ${{ inputs.test_compose_file != '' && '--add-host=host.docker.internal:host-gateway -v /var/run/docker.sock:/var/run/docker.sock' || '' }}
+      # The image runs as uid 1000, which cannot write the workspace; the
+      # runner's uid owns it. Root only when the caller starts Compose
+      # services: the Docker socket belongs to a host group that the container
+      # does not know, and the Compose client is installed at run time. The
+      # socket already gives the job the runner's daemon. host-gateway reaches
+      # ports published on the runner; --network host conflicts with the
+      # runner's own network.
+      options: --user ${{ inputs.test_compose_file != '' && 'root' || inputs.container_user || '1001:1001' }} ${{ inputs.test_compose_file != '' && '--add-host=host.docker.internal:host-gateway -v /var/run/docker.sock:/var/run/docker.sock' || '' }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -714,7 +734,7 @@ jobs:
               apt-get update
               apt-get install -y --no-install-recommends ca-certificates curl
             fi
-            curl -fsSL --retry 5 --retry-delay 2 -o /usr/local/bin/docker-compose \
+            curl -fsSL --proto '=https' --retry 5 --retry-delay 2 --max-time 120 -o /usr/local/bin/docker-compose \
               https://github.com/docker/compose/releases/download/v2.32.4/docker-compose-linux-x86_64
             echo 'ed1917fb54db184192ea9d0717bcd59e3662ea79db48bff36d3475516c480a6b  /usr/local/bin/docker-compose' \
               | sha256sum -c -

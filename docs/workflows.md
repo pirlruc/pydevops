@@ -463,11 +463,20 @@ Schedule is **monthly** ([`.github/dependabot.yml`](../.github/dependabot.yml)).
 under [`.github/dependencies/github-actions-pins.json`](../.github/dependencies/github-actions-pins.json). Apply GitHub Actions bumps via
 `github-actions-pins.json` + `python3 -m scripts.github_actions_pins --check`.
 
-Gitleaks is pinned at `.github/dependencies/gitleaks/` (`version.txt` +
-`linux-amd64.sha256`; the Dockerfile is a human-readable sentinel). Dependabot
-`docker` for that folder 400'd because install is the GitHub release tarball, not
-the image — the docker ecosystem entry is omitted. `qa-secrets-sast` verifies the
-tarball SHA256 (PY-SEC-003 / SC-DEP-001).
+Gitleaks and Semgrep ship in the ci-lint image that the shield job pins by
+digest. `qa-secrets-sast` installs nothing and fails when either is missing
+(PY-SEC-002, PY-SEC-003).
+
+## Job container user
+
+The four container jobs of `python-quality.yml` run as `container_user`, a
+numeric uid with an optional gid, default `1001:1001`: the account of the hosted
+Ubuntu runner, which owns the workspace. A self-hosted runner passes its own
+`id -u`:`id -g`. Root is refused. The one exception is the test job of a caller
+that sets `test_compose_file`: it runs as root, because the Docker socket belongs
+to a host group that the container does not know. The images have no passwd entry
+for the runner uid, so code that calls `pwd.getpwuid` on the current user fails
+there; `HOME` is set.
 
 Semgrep (PY-SEC-002) and Locust stay in isolated `requirements.txt` files because Semgrep’s
 `tomli~=2.0.1` conflicts with pip-audit’s `tomli>=2.2.1`.

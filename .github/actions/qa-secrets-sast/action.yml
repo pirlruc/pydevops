@@ -25,31 +25,17 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Install scanners and JSON tooling
+    - name: Require the secret scanner
       shell: bash
       run: |
         set -euo pipefail
-        # ci-lint already ships gitleaks and has no sudo or curl.
-        if command -v gitleaks >/dev/null 2>&1; then
-          echo "gitleaks already on PATH: $(command -v gitleaks)"
-          exit 0
+        # The ci-lint image ships gitleaks, and the job runs without root
+        # (PDO-SEC-01), so a missing gitleaks fails instead of a download.
+        if ! command -v gitleaks >/dev/null 2>&1; then
+          echo "::error::gitleaks is not on PATH. Run this phase in the ci-lint image."
+          exit 1
         fi
-        if command -v sudo >/dev/null 2>&1; then
-          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends jq curl
-        else
-          apt-get update -qq && apt-get install -y --no-install-recommends jq curl
-        fi
-        GITLEAKS_VERSION="$(tr -d ' \n\r' < "${GITHUB_ACTION_PATH}/../../dependencies/gitleaks/version.txt")"
-        GITLEAKS_SHA="$(tr -d ' \t\n\r' < "${GITHUB_ACTION_PATH}/../../dependencies/gitleaks/linux-amd64.sha256")"
-        tmp=$(mktemp -d)
-        trap 'rm -rf "$tmp"' EXIT
-        curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o "$tmp/gitleaks.tgz"
-        echo "${GITLEAKS_SHA}  $tmp/gitleaks.tgz" | sha256sum -c -
-        if command -v sudo >/dev/null 2>&1; then
-          sudo tar -xzf "$tmp/gitleaks.tgz" -C /usr/local/bin gitleaks
-        else
-          tar -xzf "$tmp/gitleaks.tgz" -C /usr/local/bin gitleaks
-        fi
+        gitleaks version
     - name: Write secret scan report files
       # PY-SEC-003 — secret scanning in CI.
       shell: bash

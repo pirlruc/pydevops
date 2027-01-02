@@ -7,10 +7,6 @@
 #   DEPENDABOT_GITHUB_TOKEN — Contents: Read on private submodules
 #     (github-scaffold, guardrails) and reusable-workflow hosts (commondevops).
 #   DOCKERHUB_USERNAME / DOCKERHUB_TOKEN — dhi.io pulls for ci-python.
-# Gitleaks install is version.txt + linux-amd64.sha256 (GitHub release tarball).
-# A Dependabot docker entry on .github/dependencies/gitleaks 400'd because the
-# sentinel Dockerfile is not what CI pulls. Do not re-add docker until install
-# uses that image.
 
 version: 2
 
