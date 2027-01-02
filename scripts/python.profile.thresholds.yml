@@ -12,3 +12,7 @@ avg_maintainability_index: 60     # PY-CPLX-002
 pr_size_soft_limit_lines: 500     # PY-DELIV-001
 lint_exception_max_days: 14       # PY-QUAL-001
 mutation_score_min: 70            # PY-TEST-005
+type_coverage_min: 95             # PY-RUN-006
+imprecision_lt_percent: 25        # PY-RUN-006 — mypy counts omitted generics as imprecise
+any_exprs_per_kloc_lt: 1.0        # PY-RUN-006
+vuln_high_max: 0                  # PY-SEC-004
