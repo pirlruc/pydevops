@@ -86,6 +86,20 @@ def gate_vulture_deptry(root: Path) -> tuple[RowList, list[str]]:
     return [deptry_row, vulture_row], deptry_fail + vulture_fail
 
 
+def _hypothesis_result(root: Path) -> str:
+    """Return the result line of the check, or the last line of its errors when it has none."""
+    report = root / 'hypothesis_profile.txt'
+    lines = report.read_text(encoding='utf-8').splitlines() if report.is_file() else []
+    if lines:
+        return lines[0]
+    errors = root / 'hypothesis_profile.stderr'
+    reason = (
+        errors.read_text(encoding='utf-8', errors='replace').split('\n') if errors.is_file() else []
+    )
+    last = [line for line in reason if line.strip()][-1:]
+    return last[0] if last else 'missing hypothesis_profile.txt'
+
+
 def gate_hypothesis_profile(root: Path) -> tuple[RowList, list[str]]:
     """Pass only when the caller's Hypothesis profile is registered and derandomized (PY-TEST-004).
 
@@ -96,9 +110,7 @@ def gate_hypothesis_profile(root: Path) -> tuple[RowList, list[str]]:
     if not profile:
         return [], []
 
-    report = root / 'hypothesis_profile.txt'
-    lines = report.read_text(encoding='utf-8').splitlines() if report.is_file() else []
-    result = lines[0] if lines else 'missing hypothesis_profile.txt'
+    result = _hypothesis_result(root)
     ok = result.startswith('ok:')
     row = {
         'gate': f'Hypothesis profile ({profile})',

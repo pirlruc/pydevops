@@ -414,14 +414,14 @@ elif [[ "${want_test}" == "1" ]]; then
     # derandomize, or the gate fails (PY-TEST-004). The check runs with the
     # caller's Python, next to pytest.
     hypothesis_args=()
-    rm -f "$OUT/hypothesis_profile.txt"
+    rm -f "$OUT/hypothesis_profile.txt" "$OUT/hypothesis_profile.stderr"
     if [[ -n "${HYPOTHESIS_PROFILE:-}" && ${#pytest_bin[@]} -gt 0 ]]; then
         hypothesis_python="$(dirname "$(command -v "${pytest_bin[0]}")")/python"
         if [[ ! -x "${hypothesis_python}" ]]; then
             hypothesis_python=python3
         fi
         "${hypothesis_python}" "${SCRIPT_DIR}/hypothesis_profile_check.py" "${HYPOTHESIS_PROFILE}" tests \
-            >"$OUT/hypothesis_profile.txt" 2>&1 || true
+            >"$OUT/hypothesis_profile.txt" 2>"$OUT/hypothesis_profile.stderr" || true
         hypothesis_args=(--hypothesis-profile="${HYPOTHESIS_PROFILE}")
     fi
     if [[ ${#pytest_bin[@]} -gt 0 ]]; then

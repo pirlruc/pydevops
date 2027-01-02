@@ -11,6 +11,7 @@ Usage: hypothesis_profile_check.py <profile> [tests dir]
 
 from __future__ import annotations
 
+import contextlib
 import importlib
 import sys
 from pathlib import Path
@@ -22,7 +23,9 @@ def _load_conftest(tests_dir: Path) -> str | None:
         return f'no {tests_dir}/conftest.py registers the profile'
     sys.path.insert(0, str(tests_dir))
     try:
-        importlib.import_module('conftest')
+        # Standard output carries the result only, whatever the imports print.
+        with contextlib.redirect_stdout(sys.stderr):
+            importlib.import_module('conftest')
     except (ImportError, SyntaxError) as exc:
         return f'importing {tests_dir}/conftest.py failed: {exc}'
     return None
