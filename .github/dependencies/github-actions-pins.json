@@ -15,10 +15,6 @@
         "tag": "v9.0.0",
         "sha": "3a2844b7e9c422d3c10d287c895573f7108da1b3"
     },
-    "actions/setup-node": {
-        "tag": "v7.2.0",
-        "sha": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"
-    },
     "actions/upload-artifact": {
         "tag": "v7.0.2",
         "sha": "cf430e030ddbb5b0abf93d22962f4752f3646cd9"

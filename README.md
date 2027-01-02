@@ -65,7 +65,7 @@ Pin it by digest. The pull command and the tag table are in the image docs linke
 | `.github/config/`                          | zizmor, Semgrep rules, `python-support-versions.json`                             |
 | `.github/actions/install-uv`               | Composite: uv CLI from `uv-version.txt`                                           |
 | `.github/actions/setup-uv-python`          | Composite: uv + `uv python install` (callers from `.devops`)                      |
-| `.github/actions/qa-*`                     | Composites: secrets/SAST, toolchain, app+Ruff, phased `ci_run_quality.sh`         |
+| `.github/actions/qa-*`                     | Composites: secrets/SAST, app+Ruff, phased `ci_run_quality.sh`                    |
 | `.github/config/semgrep/python-custom.yml` | Custom Semgrep rules                                                              |
 | `scripts/`                                 | Metrics, gates, CI bundle shell script                                            |
 | `examples/`                                | Minimal caller workflow samples                                                   |
