@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-## [4.2.0] - 2027-01-02
+## [5.0.0] - 2027-01-02
 
 ### Added
 

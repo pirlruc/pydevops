@@ -8,4 +8,4 @@ import devops_quality
 def test_version() -> None:
     """Package exposes a version string."""
     assert isinstance(devops_quality.__version__, str)
-    assert devops_quality.__version__ == '4.2.0'
+    assert devops_quality.__version__ == '5.0.0'

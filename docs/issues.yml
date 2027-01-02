@@ -2893,7 +2893,7 @@ milestones:
           - id: PDO-AUDIT22-001-T10
             status: done
             resolution: >-
-              Release 4.2.0 sets the project version and every concrete example pin to the
+              Release 5.0.0 sets the project version and every concrete example pin to the
               release. tests/test_release_pins.py compares them with the newest CHANGELOG section.
             title: Set the package version and the README example pins at release (PDO-BUG-08) (workflow)
             instructions:
