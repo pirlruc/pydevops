@@ -97,8 +97,9 @@ if [[ -n "${TREES_TXT}" ]]; then
 fi
 TREE_RE=""
 for _tree in "${TREES[@]}"; do
-    # shellcheck disable=SC2016
-    _esc="$(printf '%s' "${_tree}" | sed -e 's/[.[\*^$()+?{|\\]/\\&/g')"
+    # Escape what a regular expression reads. A $ closes the class, so the
+    # pattern holds nothing that looks like an expansion.
+    _esc="$(printf '%s' "${_tree}" | sed -e 's/[.[\*^()+?{|$]/\\&/g')"
     TREE_RE="${TREE_RE:+${TREE_RE}|}^(\./)?${_esc}(/|$)"
     RUFF_EXCLUDE_ARGS+=(--exclude "${_tree}")
 done
@@ -147,7 +148,7 @@ done
 if [[ "${want_static}" == "1" ]]; then
     # CLOC (SLOC / comment lines for metrics)
     if command -v cloc >/dev/null 2>&1; then
-        cloc_args=(--json --out="$OUT/cloc.json" --include-lang=Python --exclude-dir=.devops,.git,.venv,dist,build,htmlcov)
+        cloc_args=(--json --out="$OUT/cloc.json" --include-lang=Python "--exclude-dir=.devops,.git,.venv,dist,build,htmlcov")
         if [[ -n "${TREE_RE}" ]]; then
             cloc_args+=(--fullpath "--not-match-d=${TREE_RE}")
         fi

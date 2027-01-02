@@ -52,6 +52,13 @@ def test_publish_signs_and_attests_with_the_commondevops_pin() -> None:
     }
 
 
+def test_the_jobs_after_publish_run_only_when_it_succeeded() -> None:
+    """publish is skippable, so each job behind it names its result (CI-071)."""
+    for job in ('install-line', 'install-verify'):
+        assert _jobs()[job]['needs'] == 'publish'
+        assert _jobs()[job]['if'] == "${{ !cancelled() && needs.publish.result == 'success' }}"
+
+
 def test_the_install_line_reads_a_sha256sum_sidecar(tmp_path: Path) -> None:
     """The published sidecar is `<hash>  <name>`; the install line takes the hash alone."""
     wheel = 'pkg-1.0.0-py3-none-any.whl'
