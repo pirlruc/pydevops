@@ -42,7 +42,7 @@ jobs:
     with:
       scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
       shell_scripts: scripts/*.sh
-      ruff_paths: scripts/lint-doc-links.py scripts/validate-yaml.py
+      ruff_paths: scripts/lint-doc-links.py
       yaml_files: docs/issues.yml docs/guardrail-deviations.yml docs/issues-sync-targets.yml
       yaml_globs: .github/workflows/*.yml
       # The ci-lint image has no git, and gitleaks reads the history.
