@@ -41,6 +41,12 @@ on:
           A value below the profile fails the job.
         type: string
         default: ''
+      uv_workspace:
+        description: >-
+          The project is in a uv workspace: sync every member (--all-packages),
+          so one member's tests can import the others.
+        type: boolean
+        default: false
       test_compose_file:
         description: >-
           Compose file, relative to working_directory, started before the tests.
@@ -167,7 +173,15 @@ jobs:
         run: uv python install "${PYTHON_VERSION}"
       - name: Sync the project from its lock
         working-directory: ${{ inputs.working_directory }}
-        run: uv sync --locked --all-groups --all-extras
+        env:
+          UV_WORKSPACE_SYNC: ${{ inputs.uv_workspace }}
+        run: |
+          set -euo pipefail
+          args=(--locked --all-groups --all-extras)
+          if [ "${UV_WORKSPACE_SYNC}" = "true" ]; then
+            args+=(--all-packages)
+          fi
+          uv sync "${args[@]}"
       - name: Start test services
         if: inputs.test_compose_file != ''
         working-directory: ${{ inputs.working_directory }}

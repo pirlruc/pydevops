@@ -467,6 +467,23 @@ Gitleaks and Semgrep ship in the ci-lint image that the shield job pins by
 digest. `qa-secrets-sast` installs nothing and fails when either is missing
 (PY-SEC-002, PY-SEC-003).
 
+## What the quality gates of `working_directory` cover
+
+`python-quality.yml` measures the folder in `working_directory` and nothing
+above it. The static tools leave out its top-level `scripts/`, every virtual
+environment, `build/`, `dist/`, `node_modules/`, `docs/guardrails`, each nested
+git checkout (an initialized submodule) and `generated_paths`. An average such as
+the maintainability index therefore differs from a run at the repository root
+that reads more files. A local check runs from `working_directory` with the same
+exclusions. Scripts at the repository root are gated by `python-scripts.yml`.
+
+Only the static job runs `ruff check` and `ruff format --check`.
+
+With `uv_workspace: true`, `deptry` runs in each workspace member against that
+member's dependencies and `[tool.deptry]`, and in the root when the root is a
+package. The run fails when a member gives no report. `python-mutation.yml` has
+the same input and then syncs every member (`--all-packages`).
+
 ## Job container user
 
 The four container jobs of `python-quality.yml` run as `container_user`, a

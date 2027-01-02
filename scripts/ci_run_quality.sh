@@ -385,8 +385,15 @@ if [[ "${want_security}" == "1" ]]; then
     # deptry. With VULTURE_DEPTRY_GATE the JSON report is gated (PY-QUAL-003).
     # Without the tool the JSON is not written, so the gate fails closed.
     rm -f "$OUT/deptry.json"
-    if command -v deptry >/dev/null 2>&1; then
-        deptry . --json-output "$OUT/deptry.json" >"$OUT/deptry.txt" 2>&1 || true
+    if [[ "${QUALITY_UV_WORKSPACE:-false}" == "true" ]]; then
+        # A workspace root has no one dependency list, so each member is checked.
+        python3 "${SCRIPT_DIR}/workspace_deptry.py" --output "$OUT/deptry.json" >"$OUT/deptry.txt" 2>&1 || true
+    elif command -v deptry >/dev/null 2>&1; then
+        deptry_args=(. --json-output "$OUT/deptry.json")
+        if [[ -n "${TREE_RE}" ]]; then
+            deptry_args+=(--extend-exclude "${TREE_RE}")
+        fi
+        deptry "${deptry_args[@]}" >"$OUT/deptry.txt" 2>&1 || true
     else
         echo "deptry not installed" >"$OUT/deptry.txt"
     fi

@@ -13,7 +13,17 @@ TREES_SCRIPT = ROOT / 'scripts' / 'third_party_trees.sh'
 RUFF_ACTION = ROOT / '.github' / 'actions' / 'qa-app-install-and-ruff' / 'action.yml'
 
 TREES = ['.venv', 'build', 'docs/guardrails', 'envs/tool', 'libs/sub']
-TOOLS = ['cloc', 'interrogate', 'jscpd', 'mypy', 'pydoclint', 'pylint', 'radon', 'bandit', 'vulture']
+TOOLS = [
+    'cloc',
+    'interrogate',
+    'jscpd',
+    'mypy',
+    'pydoclint',
+    'pylint',
+    'radon',
+    'bandit',
+    'vulture',
+]
 
 
 def _project(app: Path) -> None:

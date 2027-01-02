@@ -210,7 +210,8 @@ def check_package(dist: Path, expected: str, import_name: str | None) -> dict[st
     Args:
         dist: Directory that holds the build output.
         expected: Expected version, or an empty string.
-        import_name: Import name override, an empty string to detect it, or None when\n            nothing imports the wheel.
+        import_name: Import name override, an empty string to detect it, or None when
+            nothing imports the wheel.
 
     Returns:
         The outputs: version, wheel, sdist and import_name.

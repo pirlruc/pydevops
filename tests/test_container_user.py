@@ -28,7 +28,12 @@ def _options() -> dict[str, str]:
 def test_container_jobs_run_as_the_runner_user() -> None:
     """Every container job names the runner uid; root is not a default."""
     options = _options()
-    assert set(options) == {'quality-shield', 'quality-static', 'quality-supply-chain', 'quality-test'}
+    assert set(options) == {
+        'quality-shield',
+        'quality-static',
+        'quality-supply-chain',
+        'quality-test',
+    }
     for name in ('quality-shield', 'quality-static', 'quality-supply-chain'):
         assert AS_RUNNER in options[name], name
         assert 'root' not in options[name], name

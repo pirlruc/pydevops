@@ -75,6 +75,7 @@ def _step_env(tmp_path: Path, bindir: Path, out: Path, **extra: str) -> dict[str
             'OUT': str(out),
             'TMP': str(tmp_path),
             'GENERATED': '',
+            'GITHUB_ACTION_PATH': str(RUFF_ACTION.parent),
         }
     )
     env.update(extra)

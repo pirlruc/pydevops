@@ -69,8 +69,6 @@ def test_the_install_line_reads_a_sha256sum_sidecar(tmp_path: Path) -> None:
     )
     gh.chmod(0o755)
     env = os.environ.copy()
-    env.update(
-        {'PATH': f'{tmp_path}:/usr/bin:/bin', 'TAG': '1.0.0', 'GITHUB_REPOSITORY': 'o/r'}
-    )
+    env.update({'PATH': f'{tmp_path}:/usr/bin:/bin', 'TAG': '1.0.0', 'GITHUB_REPOSITORY': 'o/r'})
     subprocess.run(['/bin/bash', '-c', _script('install-line')], check=True, env=env, cwd=tmp_path)
     assert f'{wheel}#sha256={digest}"' in (tmp_path / 'notes').read_text(encoding='utf-8')

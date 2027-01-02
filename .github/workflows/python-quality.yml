@@ -7,6 +7,8 @@ env:
   # Records of the caller for a value looser than the org one. The gates run in .devops.
   GUARDRAIL_DEVIATIONS: ${{ github.workspace }}/docs/guardrail-deviations.yml
   VULTURE_DEPTRY_GATE: ${{ inputs.vulture_deptry_gate }}
+  # deptry runs in each member of a uv workspace.
+  QUALITY_UV_WORKSPACE: ${{ inputs.uv_workspace }}
   HYPOTHESIS_PROFILE: ${{ inputs.hypothesis_profile }}
 on:
   workflow_call:
@@ -599,7 +601,7 @@ jobs:
           uv sync --directory "${DEVOPS}"
       - name: Create quality output directory
         run: mkdir -p "$QUALITY_OUTPUT_DIR"
-      - name: Install app and run style checks
+      - name: Install app
         uses: ./.devops/.github/actions/qa-app-install-and-ruff
         with:
           workspace: ${{ github.workspace }}
@@ -609,6 +611,7 @@ jobs:
           docstring-format: ${{ inputs.docstring_format }}
           github-event-name: ${{ github.event_name }}
           app-install-command: ${{ inputs.uv_workspace && 'uv sync --all-packages --all-extras --frozen' || inputs.app_install_command || '' }}
+          run-ruff: 'false'
           installable-app: ${{ inputs.installable_app }}
           generated-paths: ${{ inputs.generated_paths }}
       - name: Run security quality phase
@@ -707,7 +710,7 @@ jobs:
           uv sync --directory "${DEVOPS}"
       - name: Create quality output directory
         run: mkdir -p "$QUALITY_OUTPUT_DIR"
-      - name: Install app and run style checks
+      - name: Install app
         uses: ./.devops/.github/actions/qa-app-install-and-ruff
         with:
           workspace: ${{ github.workspace }}
@@ -717,6 +720,7 @@ jobs:
           docstring-format: ${{ inputs.docstring_format }}
           github-event-name: ${{ github.event_name }}
           app-install-command: ${{ inputs.uv_workspace && 'uv sync --all-packages --all-extras --frozen' || inputs.app_install_command || '' }}
+          run-ruff: 'false'
           installable-app: ${{ inputs.installable_app }}
           generated-paths: ${{ inputs.generated_paths }}
       - name: Start test services
