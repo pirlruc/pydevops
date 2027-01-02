@@ -10,7 +10,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 | Branch | `feature-wave22` (local, not pushed). Latest release **4.1.0**. The repo is public. |
 | `docs/guardrails` | tag **1.25.3** → `766ecdc1ba800c2e387363c84f0e68f74ece227e` |
 | `.github/scaffold` | tag **1.25.4** → `dc4d338a0062671ee3e21fb945ca6c7edddd2408` |
-| commondevops caller pin | v6.33.0 `f7932e71ccde0323e83423dc58a2633d8d1a6341`, one pin in every workflow (CI-034). `ops-repo-ci` runs `check_rescan_parity` and `check_vendored_copies` |
+| commondevops caller pin | v6.33.0 `f7932e71ccde0323e83423dc58a2633d8d1a6341`, one pin in every workflow (CI-034), `python-release.yml` publishing through `common-release-sign` included. `ops-repo-ci` runs `check_rescan_parity` and `check_vendored_copies` |
 | containerdevops caller pin | **6.27.0** `ddad4e921bbc52089d9b18ca6f1886cf6a3065ef` in `ci-python-image.yml` (container-image-pipeline), `hub-description.yml` and the registry sweep |
 | ci-python in `python-quality.yml` | `4.0.2` linux/amd64 `sha256:92eca37f…` (ships vulture 2.16 and jscpd 5.4.3; one uid and gid 1000 entry), signed by the containerdevops pipeline. `ops-repo-ci` fails when a pin is not the newest release digest (`check_published_digests`). The rescans read the newest release and verify its signature |
 | Package version | **3.0.1** (`pyproject.toml`, not the release version) |
@@ -67,7 +67,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 | mutmut | `==3.10.0` in the `mutation` group of `uv.lock`. `python-mutation.yml` runs it from the project environment |
 | harden-runner | 2.21.1 |
 | paths-filter | 4.0.3 |
-| gitleaks | 8.21.2 + `linux-amd64.sha256` |
+| gitleaks | the copy in ci-lint; no separate pin |
 
 Keep `pyproject.toml`, `uv.lock`, `.pre-commit-config.yaml`,
 `.github/dependencies/quality-tools/requirements.txt`, and
@@ -135,8 +135,7 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
   indentation, which is how the scaffold writes it; shfmt reads it.
 - Run the commondevops caller harness on the release branch before the tag. The local runner leaves out jobs with harden-runner and the harness `github_only` cases, so 4.0.0 shipped a `python-release.yml` step that ran in the caller's `working_directory` before the checkout (fixed in 4.0.1, `tests/test_steps_before_checkout.py`).
 - The Dependabot npm job for `.github/dependencies/jscpd` failed with HTTP 400 `invalid or unauthorized changes` on the 5.3.2 to 5.4.3 update. 4.0.2 bumps both jscpd pins to 5.4.3 by hand; the structure test checks the version. Watch the next run (5.4.4 leaves the cooldown on 2026-12-24); PDO-JSCPDBUMP-001 stays open until it succeeds or is reported.
-- Do not re-add Dependabot `docker` for `.github/dependencies/gitleaks` — the
-  real pin is `version.txt` + checksum; docker 400'd.
+- The job containers run as `1001:1001`, which has no passwd entry in ci-python or ci-lint. The local runner does not exercise `--user`; to check it, chown a volume to 1001 and run the gates in it with `HOME` inside the volume.
 - `dorny/paths-filter` on `devops-ci.yml` needs `fetch-depth: 0` (shallow checkout
   plus `persist-credentials: false` cannot fetch `github.event.before`).
 - Git tags are unprefixed SemVer (`2.1.1`). Publish/release gates reject `v2.1.1`.
@@ -147,10 +146,12 @@ After Wave E backlog merges, sync with approval (`issues-sync.py` write is publi
 
 ## Suggested next work
 
-- PDO-AUDIT22-001 open tasks: the workflow-only findings (T3, T10 to T13) and PDO-NJORD-001-T2 and T3 go to the infra package; T14 (commondevops license gate) waits for the v6.36.0 pin; T7 closes after a second run on a pull request updates its comment. PDO-NJORD-001-T1 (licence) is the coordinator's.
+- PDO-AUDIT22-001: T7 closes after a second run on a pull request updates its comment; T10 is set at release; T14 (commondevops license gate) waits for the v6.36.0 pin. PDO-NJORD-001-T1 (licence) is the coordinator's.
+- The v6.36.0 pin step also: adds a `common-scan-upload` call (pattern `quality-bundle*`; `contents: read`, `actions: read`, `id-token: write`) where the repository has a findings server, since v6.36.0 reads `sbom-cdx.json` by ending and `pip_audit.json` and `bandit.json`.
+- Not yet run on GitHub: the non-root job containers, `python-release.yml` with common-release-sign (needs a tag), `runs_on` and the owner-free guard. The `smoke`, `package` and `scripts-smoke` jobs of the pull request cover the first and last two.
+- PDO-JSCPDBUMP-001-T2: run 53100390936 (5.4.3 to 5.4.4) fails at `create_pull_request` with 400 after a normal commit. Checked: the Dependabot entry has the same registry and cooldown as the entries that succeed; the folder holds only `package.json` and a lockfileVersion 3 lock; every npm run that had an update since jscpd 5 failed the same way, and the one npm pull request that opened (#57, jscpd 4) changed `package.json` only. The 5.x lock also moves eight platform optionalDependencies, which may be the trigger; unproven, and the server does not log the payload. Next experiment: take the npm entry out of `multi-ecosystem-groups`, or report the run to GitHub.
 - The license gate runs for the first time in the next release. Read the first caller results before moving callers, and say so in the release notes.
 - PDO-ALSOCOPY-001-T1, PDO-SCRIPTSFIT-001-T1 and T2, and PDO-MUTPROFILE-001-T1 are implemented and wait for a run on GitHub.
-- PDO-JSCPDBUMP-001: the Dependabot jscpd job failed again on 2027-01-01 (run 53100390936, 5.4.3 to 5.4.4, HTTP 400). Bump by hand or report it.
 - Coverage, complexity and MI floors of a caller profile still apply when looser than the org profile, without a deviation check; only the license deny list, the four caps and `recorded_mi` check one.
 
 0. PDO-TOOLS-001-T5 (`type_checker`, basedpyright) is parked until guardrails GR-PYMEASURE-001 (pirlruc/guardrails#892) names the measures basedpyright stands in for. The mypy type-coverage and imprecision rows apply at every tier, not only High, and basedpyright reports neither, so offering it now lowers a gate. The design (own uv group, `basedpyright_report.py`, a smoke job) needs no image change when it resumes.
@@ -230,4 +231,4 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
   commondevops 5.4.1, and containerdevops 6.3.0. braces GHSA-vfj7-8cjw-p6xm
   is ignored until 2027-01-31.
 
-*Last updated: 2027-01-02 — PDO-AUDIT22-001 fixes on feature-wave22, not pushed; next: infra package, commondevops v6.36.0 pin, PDO-JSCPDBUMP-001.*
+*Last updated: 2027-01-02 — workflow-side fixes of PDO-AUDIT22-001 and PDO-NJORD-001 on feature-wave22, not pushed; next: commondevops v6.36.0 pin, PDO-JSCPDBUMP-001-T2.*

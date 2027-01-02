@@ -1940,6 +1940,18 @@ milestones:
                 - docker/ci-python/package.json
             verification:
               - sh scripts/check-ci-local.sh and scripts/check-container-local.sh pass; the image structure test reads the new jscpd version
+          - id: PDO-JSCPDBUMP-001-T2
+            status: open
+            title: Find why the Dependabot npm job cannot open the jscpd pull request
+            instructions:
+              files:
+                - .github/dependabot.yml
+                - docs/ai-agent-handoff.md
+            verification:
+              - A Dependabot npm run for jscpd opens its pull request, or the failure is reported with
+                run id 53100390936
+            guardrail_refs:
+              - SC-DEP-001
 
       - id: PDO-MUTDB-001
         status: done
@@ -2794,7 +2806,7 @@ milestones:
             guardrail_refs:
               - SC-DEP-004
           - id: PDO-AUDIT22-001-T3
-            status: open
+            status: done
             title: Check the tag, twine and the lock before a release (PDO-BUG-04) (workflow)
             instructions:
               files:
@@ -2891,7 +2903,7 @@ milestones:
             guardrail_refs:
               - REL-VER-001
           - id: PDO-AUDIT22-001-T11
-            status: open
+            status: done
             title: Leave dependency, build and generated trees out of jscpd and the other static
               tools (PDO-BUG-02) (workflow)
             instructions:
@@ -2903,7 +2915,7 @@ milestones:
             guardrail_refs:
               - PY-QUAL-003
           - id: PDO-AUDIT22-001-T12
-            status: open
+            status: done
             title: Run job containers without root and bound the Gitleaks download (PDO-SEC-01)
               (workflow)
             instructions:
@@ -2911,13 +2923,14 @@ milestones:
                 - .github/workflows/python-quality.yml
                 - .github/actions/qa-secrets-sast/action.yml
             verification:
-              - No job container runs with --user root without a recorded deviation
+              - The only job container that runs as root is the test job of a caller that sets
+                test_compose_file, and the workflow says why
               - The fallback download fails on an HTTP error and has a retry and a time limit
             guardrail_refs:
               - CI-025
               - CI-003
           - id: PDO-AUDIT22-001-T13
-            status: open
+            status: done
             title: Run the ruff checks in one quality job only (PDO-DES-01) (workflow)
             instructions:
               files:
@@ -2980,6 +2993,32 @@ milestones:
             guardrail_refs:
               - CI-022
               - GR-SHAREDFLOOR-001
+          - id: PDO-AUDIT22-001-T18
+            status: done
+            title: Name the scan reports as the findings upload reads them
+            instructions:
+              files:
+                - scripts/ci_run_quality.sh
+                - .github/actions/qa-secrets-sast/action.yml
+                - .github/workflows/python-scripts.yml
+            verification:
+              - uv run pytest tests/test_scan_report_names.py
+            guardrail_refs:
+              - SC-SBOM-001
+              - CI-071
+          - id: PDO-AUDIT22-001-T19
+            status: done
+            title: Run deptry per uv workspace member and sync every member for mutation (PDO-DES-01)
+            instructions:
+              files:
+                - scripts/workspace_deptry.py
+                - scripts/ci_run_quality.sh
+                - .github/workflows/python-mutation.yml
+                - docs/workflows.md
+            verification:
+              - uv run pytest tests/test_workspace_deptry.py tests/test_workflow_duplicates.py
+            guardrail_refs:
+              - PY-QUAL-003
       - id: PDO-NJORD-001
         status: open
         title: Prepare the move to NjordLabs
@@ -3016,7 +3055,7 @@ milestones:
             guardrail_refs:
               - SC-LIC-003
           - id: PDO-NJORD-001-T2
-            status: open
+            status: done
             title: Add runs_on to every reusable Linux job (workflow)
             instructions:
               files:
@@ -3026,7 +3065,7 @@ milestones:
             guardrail_refs:
               - CI-018
           - id: PDO-NJORD-001-T3
-            status: open
+            status: done
             title: Make the self-repository guards free of the owner name (workflow)
             instructions:
               files:

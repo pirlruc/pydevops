@@ -106,6 +106,8 @@ GitHub Releases are **`python-release.yml`**, not this workflow. A caller grants
 | `working_directory`   | string  | no       | `.`                     | App subdirectory with `pyproject.toml` / package                                                                                                                                                                         |
 | `python_version`      | string  | no       | `3.13`                  | Install and static-analysis interpreter. Also the test leg whose coverage the report reads                                                                                                                               |
 | `python_versions`     | string  | no       | `["3.13"]`              | JSON array of extra test interpreters, each `3.N`. `python_version` is added when it is missing                                                                                                                          |
+| `container_user`      | string  | no       | `1001:1001`             | Numeric uid, or uid:gid, of the job containers: the account of the runner. Root is refused, see **Job container user** |
+| `runs_on`             | string  | no       | `"ubuntu-24.04"`        | JSON value for `runs-on`, see **Runner of a job** |
 | `container_username`  | string  | no       | empty                   | Registry user for `container_token`. Empty uses `github.actor`. Set `pirlruc` when the caller is another account                                                                                                         |
 | `app_install_command` | string  | no       | *(see workflow)*        | Shell to install app deps; empty skips for `workflow_call` path                                                                                                                                                          |
 | `uv_workspace`        | boolean | no       | `false`                 | When true, install with `uv sync --all-packages --all-extras --frozen`                                                                                                                                                   |
@@ -440,22 +442,54 @@ ______________________________________________________________________
 
 ## `python-release.yml`
 
-Builds a sdist and a wheel with `uv build`, writes `dist/sbom.cdx.json`, writes
-a `.sha256` sidecar for each distribution, attests `dist/*`, and on an
-annotated tag attaches the files to the GitHub Release. The release notes gain
-a `pip install` line for the wheel with `#sha256=`. A second job installs that
-wheel in a digest-pinned `python:3.13-slim` image. A public repository installs
-from the release URL. A private repository installs the downloaded asset after
-the sidecar matches. Inputs: `devops_repository` and `devops_ref` (CI-034, as for
-`python-package.yml`), `working_directory`, `python_version`, and `build_constraints`
-(required, a hash-locked build backend file relative to `working_directory`; the build runs
-with `--require-hashes`, CI-039). The optional secret `checkout_token` reads a private DevOps
-checkout. The uv version comes from `uv-version.txt` and the SBOM tool from
-`.github/dependencies/cyclonedx/requirements.txt`, both hash-checked. Artifacts are kept 1 day
-(CI-041). PyPI Trusted Publishing stays in the caller. A reusable
-workflow cannot be the publisher. The caller grants `contents: write`,
-`id-token: write`, and `attestations: write` on the release job. The install
-job needs `contents: read`.
+The build job (`contents: read`) builds a sdist and a wheel with `uv build`, runs
+`twine check --strict`, compares both versions with the tag without its leading
+`v`, syncs the project with `uv sync --locked`, and writes `sbom.cdx.json`. On a
+tag, commondevops `common-release-sign` then signs each file with cosign,
+attests it, verifies signature and attestation, and attaches every file with its
+`.sha256` sidecar to the GitHub Release (SC-SIGN-001, SC-SIGN-004). The release
+notes gain a `pip install` line for the wheel with `#sha256=`, and a last job
+installs that wheel in a digest-pinned `python:3.13-slim` image. A public
+repository installs from the release URL. A private repository installs the
+downloaded asset after the sidecar matches.
+
+The certificate of a signature names the commondevops workflow; the repository
+extension names the caller:
+
+```bash
+cosign verify-blob --bundle <file>.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/pirlruc/commondevops/\.github/workflows/common-release-sign\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository <owner>/<repo> <file>
+```
+
+Inputs: `devops_repository` and `devops_ref` (CI-034, as for
+`python-package.yml`), `working_directory`, `python_version`, `build_constraints`
+(required, a hash-locked build backend file relative to `working_directory`; the
+build runs with `--require-hashes`, CI-039), `sign` (default `true`), `attest`
+(default `true`; a private repository without attestations passes `false`) and
+`runs_on`. The optional secret `checkout_token` reads a private DevOps checkout.
+The caller commits a `uv.lock`. A release that exists gets the files added; a
+published asset is never replaced. Artifacts are kept 1 day (CI-041). PyPI
+Trusted Publishing stays in the caller. The caller grants `contents: write`,
+`id-token: write`, and `attestations: write` on the release job.
+
+## Runner of a job
+
+Every reusable workflow takes `runs_on`, a JSON value for `runs-on` with the
+default `"ubuntu-24.04"`. A self-hosted caller passes an array of labels, such as
+`'["self-hosted","linux"]'`. Its runner needs `jq`, and Docker for the container
+jobs, and passes `container_user` to `python-quality.yml`.
+
+## Scan reports
+
+The findings upload of commondevops (`common-scan-upload`) picks the parser by
+file name. The `quality-bundle` artifact of `python-quality.yml` holds
+`gitleaks.json`, `semgrep.json`, `bandit.json`, `pip_audit.json`, `grype.json`
+and `sbom-cdx.json`; pass `pattern: quality-bundle*`. `python-scripts.yml`
+uploads `python-scripts-reports-*` with `bandit.json` (mode `gates`) and one
+`lock-N/pip-audit.json` per audited lock. The CycloneDX ending `-cdx.json` and
+the pip-audit and bandit names need commondevops v6.36.0.
 
 ## Dependabot and pins
 

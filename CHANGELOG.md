@@ -7,11 +7,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Every reusable workflow takes `runs_on`, default `"ubuntu-24.04"` (PDO-NJORD-001).
+- `python-release.yml` takes `sign` and `attest`; `python-mutation.yml` takes `uv_workspace`; `python-quality.yml` takes `container_user`.
+- `python-scripts.yml` uploads `python-scripts-reports-*` with `bandit.json` and `pip-audit.json`, and the shield writes `semgrep.json`.
 - `python-scripts.yml` takes `lint_folders` (more folders for ruff and the format check), `audit` (pip-audit in mode gates, off by default) and the optional secret `guardrails_token`, which checks out only the submodule that holds `profile` (PDO-SCRIPTSFIT-001).
 - `python-mutation.yml` takes the optional secret `guardrails_token` with the same meaning (PDO-MUTPROFILE-001).
 
 ### Changed
 
+- **Breaking.** `python-quality.yml` runs its job containers as `container_user` (default `1001:1001`) instead of root, so `app_install_command` cannot use `apt-get` or write outside the workspace and `HOME`. A test job with `test_compose_file` stays root. The shield no longer downloads gitleaks when the image lacks it (PDO-SEC-01).
+- **Breaking.** `python-release.yml` needs a committed `uv.lock`, a tag equal to the project version and metadata that passes `twine check --strict`. It signs and publishes through commondevops `common-release-sign`, so a release gains `.sigstore.json` files and a `.sha256` for the SBOM, and a published asset is never replaced (PDO-BUG-04, SC-SIGN-001).
+- **Breaking.** The SBOM in the quality bundle is `sbom-cdx.json`, not `sbom-cyclonedx.json`.
+- With `uv_workspace`, `deptry` runs in each workspace member. Only the static job runs ruff.
+- The self-repository guard reads `job.workflow_repository`, so it holds under another owner.
 - **Breaking.** The license gate of `python-quality.yml` now runs. Until this release the step ran a script with no entry point, so SC-LIC-001 checked nothing; a caller with a denied license, or without an SPDX SBOM, now fails. `NOASSERTION` in `licenseConcluded` no longer hides `licenseDeclared`, deny and allow entries match whole SPDX ids (a `GPL` entry no longer matches `LGPL`), `AND`/`OR` expressions are read, and an SBOM without a package list fails (PDO-AUDIT22-001).
 - **Breaking.** A `recorded_mi` value below `min_maintainability_index` fails unless `docs/guardrail-deviations.yml` has an approved, unexpired entry with that `key` and a `repo_value` at or below it (PY-CPLX-002, CI-067).
 - **Breaking.** A `license_deny_list` that drops an org entry, including `[]`, fails unless `docs/guardrail-deviations.yml` has an approved, unexpired entry with `key: license_deny_list` whose `repo_value` the list covers. Remove the input to keep the org list (SC-LIC-001, CI-067).
@@ -22,6 +30,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- The static tools leave out virtual environments, `build/`, `dist/`, `node_modules/`, `docs/guardrails` and nested git checkouts. jscpd kept only its last `--ignore`, so `.venv` was scanned (PDO-BUG-02).
 - The scheduled mode of `python-scripts.yml` stages each module at its own path, treats `*_test.py` as a test, and creates the folder of an `also_copy` file (PDO-ALSOCOPY-001).
 - A warning during the import of `conftest.py` no longer fails the Hypothesis profile gate (PDO-PROFILEOUT-001).
 - The threshold drift check compares block lists, nested values and quoted `#`; the mutation gate refuses a boolean count; `scripts.radon_metrics` can be imported first; the vendored profiles carry the keys of guardrails 1.25.3.
