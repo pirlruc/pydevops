@@ -890,6 +890,8 @@ jobs:
           UV_PYTHON: "3.13"
           DEVOPS_ROOT: ${{ github.workspace }}/.devops
           COMMENT_FILE: ${{ github.workspace }}/quality-pr-comment.md
+          # Two calls in one pull request keep one comment each.
+          QUALITY_COMMENT_KEY: ${{ inputs.working_directory }}/${{ inputs.concurrency_suffix }}
         run: |
           if ! uv run --python "${UV_PYTHON}" --directory "${DEVOPS_ROOT}" \
             python -m scripts.pr_comment_markdown > "${COMMENT_FILE}"; then
@@ -978,12 +980,18 @@ jobs:
             if (!fs.existsSync(path)) return;
             const body = fs.readFileSync(path, 'utf8');
             if (!body.trim()) return;
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body,
-            });
+            const target = { owner: context.repo.owner, repo: context.repo.repo };
+            const marker = body.split('\n', 1)[0];
+            const comments = await github.paginate(github.rest.issues.listComments,
+              { ...target, issue_number: context.issue.number, per_page: 100 });
+            const previous = marker.startsWith('<!-- pydevops-quality ')
+              && comments.find((c) => (c.body || '').split(/\r?\n/, 1)[0] === marker);
+            if (previous) {
+              await github.rest.issues.updateComment({ ...target, comment_id: previous.id, body });
+            } else {
+              await github.rest.issues.createComment(
+                { ...target, issue_number: context.issue.number, body });
+            }
   quality-dast:
     name: Dynamic analysis (ZAP + Locust)
     if: ${{ inputs.enable_dast == true }}
