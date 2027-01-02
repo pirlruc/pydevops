@@ -12,6 +12,10 @@ name: Python GitHub Release (reusable)
 on:
   workflow_call:
     inputs:
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        type: string
+        default: '"ubuntu-24.04"'
       python_version:
         description: Python version for the build
         required: false
@@ -64,6 +68,10 @@ on:
         required: false
   workflow_dispatch:
     inputs:
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        type: string
+        default: '"ubuntu-24.04"'
       python_version:
         type: string
         default: "3.13"
@@ -99,7 +107,7 @@ concurrency:
 jobs:
   build:
     name: Build and check the distributions
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -261,6 +269,7 @@ jobs:
       attestations: write
     uses: pirlruc/commondevops/.github/workflows/common-release-sign.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
     with:
+      runs_on: ${{ inputs.runs_on || '"ubuntu-24.04"' }}
       tag: ${{ github.ref_name }}
       release_artifact: ${{ needs.build.outputs.artifact_name }}
       update_existing: true
@@ -270,7 +279,7 @@ jobs:
   install-line:
     name: Add the wheel install line
     needs: publish
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 10
     permissions:
       contents: write
@@ -306,7 +315,7 @@ jobs:
     name: Install the release wheel
     needs: publish
     if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 15
     permissions:
       contents: read

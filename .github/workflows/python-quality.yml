@@ -13,6 +13,10 @@ env:
 on:
   workflow_call:
     inputs:
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        type: string
+        default: '"ubuntu-24.04"'
       strictness_level:
         description: Low, Medium, or High gate thresholds
         type: string
@@ -172,6 +176,10 @@ on:
         value: ${{ jobs.quality-report.outputs.gates_passed }}
   workflow_dispatch:
     inputs:
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        type: string
+        default: '"ubuntu-24.04"'
       strictness_level:
         type: choice
         options: [Low, Medium, High]
@@ -240,7 +248,7 @@ concurrency:
 jobs:
   devops-coordinates:
     name: Resolve DevOps checkout (workflow ref or inputs)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 5
     # No checkout and no API call, so no token scope (CI-025).
     permissions: {}
@@ -330,7 +338,7 @@ jobs:
   quality-shield:
     name: Job 1 — Shield (secrets + Semgrep SARIF)
     needs: devops-coordinates
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     container:
       image: ghcr.io/pirlruc/ci-lint@sha256:2794301842c92ac6c63b75bdae7ca4f833f4cc4d20ca28b23664bf0414af38b3
       credentials:
@@ -435,7 +443,7 @@ jobs:
   quality-static:
     name: Job 2 — Static analysis (Gatekeeper)
     needs: [devops-coordinates, quality-shield]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     container:
       image: ghcr.io/pirlruc/ci-python@sha256:92eca37f544788ac14c72841ed66e05403fd04de09ef082e2eeb7e2a9777d87a
       credentials:
@@ -535,7 +543,7 @@ jobs:
   quality-supply-chain:
     name: Job 3 — Supply chain & SBOM
     needs: [devops-coordinates, quality-shield]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     container:
       image: ghcr.io/pirlruc/ci-python@sha256:92eca37f544788ac14c72841ed66e05403fd04de09ef082e2eeb7e2a9777d87a
       credentials:
@@ -639,7 +647,7 @@ jobs:
       fail-fast: false
       matrix:
         python_version: ${{ fromJSON(needs.devops-coordinates.outputs.python_versions) }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     container:
       image: ghcr.io/pirlruc/ci-python@sha256:92eca37f544788ac14c72841ed66e05403fd04de09ef082e2eeb7e2a9777d87a
       credentials:
@@ -794,7 +802,7 @@ jobs:
       - quality-supply-chain
       - quality-test
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 20
     outputs:
       gates_passed: ${{ steps.gates-out.outputs.passed }}
@@ -970,7 +978,7 @@ jobs:
       always() && github.event.pull_request.user.login != 'dependabot[bot]' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -1023,7 +1031,7 @@ jobs:
     name: Dynamic analysis (ZAP + Locust)
     if: ${{ inputs.enable_dast == true }}
     needs: [devops-coordinates, quality-test]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 60
     permissions:
       contents: read

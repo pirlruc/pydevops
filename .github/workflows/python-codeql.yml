@@ -3,6 +3,10 @@ name: Python CodeQL (reusable)
 on:
   workflow_call:
     inputs:
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        type: string
+        default: '"ubuntu-24.04"'
       working_directory:
         description: Directory that contains the Python sources.
         type: string
@@ -34,7 +38,7 @@ jobs:
   analyze:
     if: inputs.run_codeql
     name: CodeQL
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 30
     permissions:
       actions: read

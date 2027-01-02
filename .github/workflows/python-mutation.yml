@@ -9,6 +9,10 @@ name: Python Mutation (Reusable)
 on:
   workflow_call:
     inputs:
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        type: string
+        default: '"ubuntu-24.04"'
       devops_repository:
         description: >-
           DevOps owner/name. Required for callers other than pirlruc/pydevops.
@@ -92,7 +96,7 @@ permissions: {}
 jobs:
   mutation:
     name: Mutation score (mutmut)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: ${{ inputs.timeout_minutes }}
     permissions:
       contents: read
