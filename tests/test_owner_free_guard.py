@@ -3,13 +3,14 @@
 import os
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / '.github' / 'workflows'
 
 
-def _guards() -> dict[str, dict[str, str]]:
+def _guards() -> dict[str, dict[str, Any]]:
     """Map each workflow with a DevOps coordinate step to that step."""
     found = {}
     for path in sorted(WORKFLOWS.glob('*.yml')):
@@ -20,7 +21,7 @@ def _guards() -> dict[str, dict[str, str]]:
     return found
 
 
-def _resolve(step: dict[str, str], caller: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
+def _resolve(step: dict[str, Any], caller: str, tmp_path: Path) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
     env.update(
         {
