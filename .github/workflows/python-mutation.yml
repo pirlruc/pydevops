@@ -9,15 +9,19 @@ name: Python Mutation (Reusable)
 on:
   workflow_call:
     inputs:
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        type: string
+        default: '"ubuntu-24.04"'
       devops_repository:
         description: >-
-          DevOps owner/name. Required for callers other than pirlruc/pydevops.
+          DevOps owner/name. Required unless the caller is this repository.
           Must match the uses pin (CI-034).
         type: string
         default: ''
       devops_ref:
         description: >-
-          DevOps git ref. Required for callers other than pirlruc/pydevops.
+          DevOps git ref. Required unless the caller is this repository.
           Must match the uses pin (CI-034). Prefer a commit SHA.
         type: string
         default: ''
@@ -41,6 +45,12 @@ on:
           A value below the profile fails the job.
         type: string
         default: ''
+      uv_workspace:
+        description: >-
+          The project is in a uv workspace: sync every member (--all-packages),
+          so one member's tests can import the others.
+        type: boolean
+        default: false
       test_compose_file:
         description: >-
           Compose file, relative to working_directory, started before the tests.
@@ -69,6 +79,11 @@ on:
       checkout_token:
         description: Token for a private DevOps checkout. github.token otherwise.
         required: false
+      guardrails_token:
+        description: >-
+          Read token for the private submodule that holds the profile. Only that
+          submodule is checked out, and a failure fails the job (CI-022).
+        required: false
 
 concurrency:
   group: >-
@@ -81,7 +96,7 @@ permissions: {}
 jobs:
   mutation:
     name: Mutation score (mutmut)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: ${{ inputs.timeout_minutes }}
     permissions:
       contents: read
@@ -97,13 +112,17 @@ jobs:
         env:
           INPUT_DEVOPS_REPO: ${{ inputs.devops_repository }}
           INPUT_DEVOPS_REF: ${{ inputs.devops_ref }}
+          JOB: ${{ toJSON(job) }}
         run: |
           set -euo pipefail
           repo="${INPUT_DEVOPS_REPO:-}"
           ref="${INPUT_DEVOPS_REF:-}"
           # github.workflow_ref is the caller workflow, not this file (CI-034).
           if [ -z "${repo}" ] || [ -z "${ref}" ]; then
-            if [ "${GITHUB_REPOSITORY}" = "pirlruc/pydevops" ]; then
+            # The repository that holds this file, whoever owns it. github.*
+            # names the caller; the job context names the workflow.
+            self="$(jq -r '.workflow_repository // ""' <<< "${JOB}")"
+            if [ "${GITHUB_REPOSITORY}" = "${self}" ]; then
               repo="${repo:-${GITHUB_REPOSITORY}}"
               ref="${ref:-${GITHUB_SHA}}"
             else
@@ -141,6 +160,13 @@ jobs:
           token: ${{ secrets.checkout_token || github.token }}
           path: .devops
           persist-credentials: false
+      # Does nothing without the token. No later step sees it (CI-025).
+      - name: Check out the profile submodule
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          GUARDRAILS_TOKEN: ${{ secrets.guardrails_token }}
+          PROFILE: ${{ inputs.profile }}
+        run: bash "${GITHUB_WORKSPACE}/.devops/scripts/checkout_profile_submodule.sh"
       - name: Read the pinned uv version
         id: uv_version
         run: bash .devops/.github/dependencies/emit-uv-version.sh
@@ -155,7 +181,15 @@ jobs:
         run: uv python install "${PYTHON_VERSION}"
       - name: Sync the project from its lock
         working-directory: ${{ inputs.working_directory }}
-        run: uv sync --locked --all-groups --all-extras
+        env:
+          UV_WORKSPACE_SYNC: ${{ inputs.uv_workspace }}
+        run: |
+          set -euo pipefail
+          args=(--locked --all-groups --all-extras)
+          if [ "${UV_WORKSPACE_SYNC}" = "true" ]; then
+            args+=(--all-packages)
+          fi
+          uv sync "${args[@]}"
       - name: Start test services
         if: inputs.test_compose_file != ''
         working-directory: ${{ inputs.working_directory }}

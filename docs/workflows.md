@@ -17,7 +17,8 @@ install, mypy, and coverage floors are skipped. Protobuf generation and extra
 services such as Postgres stay on the caller. When
 `docs/guardrails/python/profile.thresholds.yml` is in the app checkout, coverage,
 complexity, maintainability, and docstring floors come from that file; a missing
-key fails closed. If the file is absent, the strictness enum is the fallback.
+key fails closed, and so does a floor looser than the org one without a deviation (see
+**Deny list and capped values**). If the file is absent, the strictness enum is the fallback.
 Semgrep error-level findings fail Medium and High (PY-SEC-002). A repository of
 flat scripts with no package calls [`python-scripts.yml`](#python-scriptsyml)
 instead of `python-quality`. The caller job must grant the permission union in
@@ -48,9 +49,9 @@ artifacts. Composites under `.github/actions/` stay the unit of reuse
 | ------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **devops-coordinates**   | Resolve **`.devops`** checkout                                                                                 | Requires `devops_repository` and `devops_ref` outside this repo (CI-034); no app checkout                                                                                                                                                                                                               |
 | **quality-shield**       | Shield — stop leaks early                                                                                      | `qa-secrets-sast`: **Gitleaks** (fail on finding), **Semgrep** SARIF (`continue-on-error` on scan); **High**: `python -m scripts.quality_gates --semgrep-shield-only` (0 SARIF **error**-level results, ≤ 5 **warning**-level)                                                                          |
-| **quality-static**       | Gatekeeper — static                                                                                            | `qa-install-toolchain`, `qa-app-install-and-ruff`, `qa-run-quality-phase` (`static`)                                                                                                                                                                                                                    |
-| **quality-supply-chain** | SBOM / vuln / deps (parallel with static after shield)                                                         | Same toolchain + install, `qa-run-quality-phase` (`security`)                                                                                                                                                                                                                                           |
-| **quality-test**         | Tests (after static), one leg per `python_versions` entry                                                     | Same toolchain + install, `qa-run-quality-phase` (`test`). The report reads `quality-test-<python_version>`                                                                                                                              |
+| **quality-static**       | Gatekeeper — static                                                                                            | `setup-uv-python`, `qa-app-install-and-ruff`, `qa-run-quality-phase` (`static`)                                                                                                                                                                                                                    |
+| **quality-supply-chain** | SBOM / vuln / deps (parallel with static after shield)                                                         | Same setup + install, `qa-run-quality-phase` (`security`)                                                                                                                                                                                                                                           |
+| **quality-test**         | Tests (after static), one leg per `python_versions` entry                                                     | Same setup + install, `qa-run-quality-phase` (`test`). The report reads `quality-test-<python_version>`                                                                                                                              |
 | **quality-report**       | Merge artifacts, **license** gate, full **`scripts.quality_gates`**, consolidate, bundle + PR comment artifact | `if: always()` on the job; final step fails the job if license or gates failed (after uploads)                                                                                                                                                                                                          |
 | **pr-quality-comment**   | Post PR summary                                                                                                | Downloads comment artifact                                                                                                                                                                                                                                                                              |
 | **quality-dast**         | Optional ZAP + Locust                                                                                          | After tests when `enable_dast`; **`zaproxy/action-baseline`** runs the [OWASP ZAP](https://www.zaproxy.org/) **baseline** scan (passive checks against `dast_target_url` with the repo’s `.zap/rules.tsv` if present). Locust load smoke reads **`.github/dependencies/dast-python/requirements.txt`**. |
@@ -102,10 +103,13 @@ GitHub Releases are **`python-release.yml`**, not this workflow. A caller grants
 | `strictness_level`    | string  | no       | `Medium`                | `Low` \| `Medium` \| `High` — see **Strictness tiers** below                                                                                                                                                             |
 | `docstring_format`    | string  | no       | `Google`                | `Google` \| `Numpy` \| `Pep257` — Ruff pydocstyle convention matches the name; **Pep257** uses pydoclint `--style=sphinx` (pydoclint has no pep257 mode; Google/NumPy section layouts conflict with pep257-focused Ruff) |
 | `enable_dast`         | boolean | no       | `false`                 | Runs ZAP + Locust job after quality                                                                                                                                                                                      |
-| `license_deny_list`   | string  | no       | org SC-LIC-001 list     | JSON array string; SPDX substring deny list. Default names AGPL-3.0, SSPL-1.0, BUSL-1.1, Commons-Clause, and CC-BY-NC |
+| `license_deny_list`   | string  | no       | org SC-LIC-001 list     | JSON array of SPDX ids, each matched as a whole id. Default names AGPL-3.0, SSPL-1.0, BUSL-1.1, Commons-Clause, and CC-BY-NC. Adding entries is free; dropping an org entry needs a deviation, see **Deny list and capped values** below |
+| `license_own_package` | string  | no       | empty                   | Exact name of the caller's own package in the SBOM, which the license gate leaves out (SC-LIC-004, SC-LIC-005). A name that is not in the SBOM fails; a pattern or a list is refused |
 | `working_directory`   | string  | no       | `.`                     | App subdirectory with `pyproject.toml` / package                                                                                                                                                                         |
 | `python_version`      | string  | no       | `3.13`                  | Install and static-analysis interpreter. Also the test leg whose coverage the report reads                                                                                                                               |
 | `python_versions`     | string  | no       | `["3.13"]`              | JSON array of extra test interpreters, each `3.N`. `python_version` is added when it is missing                                                                                                                          |
+| `container_user`      | string  | no       | `1001:1001`             | Numeric uid, or uid:gid, of the job containers: the account of the runner. Root is refused, see **Job container user** |
+| `runs_on`             | string  | no       | `"ubuntu-24.04"`        | JSON value for `runs-on`, see **Runner of a job** |
 | `container_username`  | string  | no       | empty                   | Registry user for `container_token`. Empty uses `github.actor`. Set `pirlruc` when the caller is another account                                                                                                         |
 | `app_install_command` | string  | no       | *(see workflow)*        | Shell to install app deps; empty skips for `workflow_call` path                                                                                                                                                          |
 | `uv_workspace`        | boolean | no       | `false`                 | When true, install with `uv sync --all-packages --all-extras --frozen`                                                                                                                                                   |
@@ -147,9 +151,32 @@ vulnerabilities) are defined alongside these in the same `Thresholds` table in c
 Statement and branch coverage measure `src` when the working directory has one, and `.` otherwise.
 A module under `src` that no test imports counts as missed.
 
-The Any-density cap and the high-vulnerability cap come from the tier, not from the caller
-profile: the org Python profile has no key for them yet (PDO-CAP-001). On High they are under
-1 Any per 1K SLOC and 0 high vulnerabilities.
+#### Deny list and capped values
+
+The type-coverage minimum, the imprecision cap, the Any-density cap and the high-vulnerability
+cap of High are `type_coverage_min`, `imprecision_lt_percent`, `any_exprs_per_kloc_lt` and
+`vuln_high_max` of the pinned Python profile (95, under 25%, under 1 per 1K SLOC, and 0). A
+caller profile that holds one of these keys sets that value on any tier, so Low and Medium
+callers with a full org profile get the org caps. A profile without the key keeps the tier.
+
+The coverage, complexity, maintainability and docstring floors of a caller profile are
+`statement_coverage`, `branch_coverage`, `doc_coverage`, `max_cyclomatic_complexity`,
+`avg_cyclomatic_complexity`, `min_maintainability_index` and `avg_maintainability_index`. The
+profile of [`python-scripts.yml`](#python-scriptsyml) follows the same rule. A stricter value
+needs no record.
+
+A value looser than the org profile, and a `license_deny_list` that drops an org entry, fail
+unless `docs/guardrail-deviations.yml` of the caller records them. The entry has `key` (the
+profile key, such as `license_deny_list` or `any_exprs_per_kloc_lt`), `repo_value` (the value,
+or the shortest list the caller may pass), `approved_by`, and a `review` date that has not
+passed. A deny entry that is broader than an org entry (`BUSL` for `BUSL-1.1`) covers it.
+
+#### License gate and the commondevops gate
+
+Deny entries and `license_own_package` behave as in `scripts/license_gate.py` of commondevops
+v6.36.1 (`tests/test_license_parity.py` holds its verdicts). This repository keeps its own copy
+because that gate has no `license_allow_list` check, and no deviation check for a deny list that
+drops an org entry.
 
 Pylint scans the working directory with `src` and `tests` (when present) on `PYTHONPATH`, the
 way pytest finds them, so `import conftest` in a test is not an import error. Pylint walks the
@@ -249,7 +276,7 @@ upload to PyPI stays in the caller, because a reusable workflow cannot be the tr
 | Item | Value |
 | --- | --- |
 | Inputs | `devops_repository`, `devops_ref` (CI-034, as for `python-quality.yml`), `working_directory` (default `.`), `python_version` (default `3.13`), `expected_version`, `import_name`, `build_constraints` (required, relative to `working_directory`), `runtime_requirements` (relative to `working_directory`), `concurrency_suffix` |
-| Secret | `checkout_token` (optional, for a private DevOps checkout) |
+| Secrets | `checkout_token` (optional, for a private DevOps checkout); `guardrails_token` (optional, checks out the submodule that holds `profile`) |
 | Outputs | `artifact_name`, `version`, `wheel`, `sdist` |
 | Permissions | Workflow `{}`; the job needs `contents: read` (CI-052) |
 
@@ -304,7 +331,9 @@ project instead.
   complexity of each block and the average (PY-CPLX-001), and the maintainability index of each
   module and the average (PY-CPLX-002). `[tool.coverage.run]` `omit` is the only list of
   exclusions. An empty report, a report without branch data, a module that radon did not measure,
-  and a `recorded_mi` entry for a module the report does not name all fail (CI-035).
+  and a `recorded_mi` entry for a module the report does not name all fail (CI-035). A floor of
+  `profile` looser than the org one fails without a deviation (see **Deny list and capped
+  values**).
 - A local check runs the same script with the tools on `PATH` (CI-008):
 
   ```bash
@@ -315,14 +344,17 @@ project instead.
 
   [`fixtures/flat`](../fixtures/flat) is a complete caller.
 
+`lint_folders` names more folders for the ruff check and the format check. With `audit: true` the
+gates mode also runs the `pip-audit` step below.
+
 `mode: scheduled` is for a `schedule` or `workflow_dispatch` caller, never a pull request, because
 its result can change without a code change (CI-029):
 
 - `pip-audit --disable-pip --require-hashes` runs on every file in `locks` (PY-SEC-004). A
   finding fails the job but does not stop the mutation step.
 - [`scripts/python_scripts_mutation.sh`](../scripts/python_scripts_mutation.sh) stages the
-  authored modules under `src/` and the `test_*.py` files and `conftest.py` under `tests/` in a
-  temporary folder, because mutmut names a module after its path. `mutation_exclude` leaves out a
+  authored modules under `src/` and the `test_*.py`, `*_test.py` and `conftest.py` files under
+  `tests/`, each at its path below `scripts`, in a temporary folder, because mutmut names a module after its path. `mutation_exclude` leaves out a
   module or test that mutmut cannot run, such as a module that the tests load by its file path.
   `also_copy` copies data that the tests read. The score must meet `mutation_score_min` in
   `profile` (PY-TEST-005), and `mutmut-cicd-stats.json` is uploaded as `python-scripts-mutmut`.
@@ -332,8 +364,8 @@ its result can change without a code change (CI-029):
 
 | Item | Value |
 | --- | --- |
-| Inputs | `mode` (`gates` or `scheduled`, default `gates`), `devops_repository`, `devops_ref` (CI-034, as for `python-quality.yml`), `working_directory` (default `.`), `scripts` (default `scripts`), `exclude`, `mutation_exclude`, `also_copy`, `locks` (default `.github/dependencies/ci-python/requirements.txt`, one path per line), `profile` (default `docs/guardrails/python/profile.thresholds.yml`), `recorded_mi` (`PATH=VALUE` lines that the caller's deviations record), `python_version` (default `3.13`), `concurrency_suffix` |
-| Secret | `checkout_token` (optional, for a private DevOps checkout) |
+| Inputs | `mode` (`gates` or `scheduled`, default `gates`), `devops_repository`, `devops_ref` (CI-034, as for `python-quality.yml`), `working_directory` (default `.`), `scripts` (default `scripts`), `lint_folders` (one folder per line), `audit` (default `false`), `exclude`, `mutation_exclude`, `also_copy` (files or folders, one per line), `locks` (default `.github/dependencies/ci-python/requirements.txt`, one path per line), `profile` (default `docs/guardrails/python/profile.thresholds.yml`), `recorded_mi` (`PATH=VALUE` lines; a value below the profile needs a `docs/guardrail-deviations.yml` entry with key `min_maintainability_index` and a `repo_value` at or below it), `python_version` (default `3.13`), `concurrency_suffix` |
+| Secrets | `checkout_token` (optional, for a private DevOps checkout); `guardrails_token` (optional, checks out the submodule that holds `profile`, and fails when it cannot) |
 | Permissions | Workflow `{}`; the job needs `contents: read` (CI-052) |
 
 ```yaml
@@ -427,22 +459,64 @@ ______________________________________________________________________
 
 ## `python-release.yml`
 
-Builds a sdist and a wheel with `uv build`, writes `dist/sbom.cdx.json`, writes
-a `.sha256` sidecar for each distribution, attests `dist/*`, and on an
-annotated tag attaches the files to the GitHub Release. The release notes gain
-a `pip install` line for the wheel with `#sha256=`. A second job installs that
-wheel in a digest-pinned `python:3.13-slim` image. A public repository installs
-from the release URL. A private repository installs the downloaded asset after
-the sidecar matches. Inputs: `devops_repository` and `devops_ref` (CI-034, as for
-`python-package.yml`), `working_directory`, `python_version`, and `build_constraints`
-(required, a hash-locked build backend file relative to `working_directory`; the build runs
-with `--require-hashes`, CI-039). The optional secret `checkout_token` reads a private DevOps
-checkout. The uv version comes from `uv-version.txt` and the SBOM tool from
-`.github/dependencies/cyclonedx/requirements.txt`, both hash-checked. Artifacts are kept 1 day
-(CI-041). PyPI Trusted Publishing stays in the caller. A reusable
-workflow cannot be the publisher. The caller grants `contents: write`,
-`id-token: write`, and `attestations: write` on the release job. The install
-job needs `contents: read`.
+The build job (`contents: read`) builds a sdist and a wheel with `uv build`, runs
+`twine check --strict`, compares both versions with the tag without its leading
+`v`, syncs the project with `uv sync --locked`, and writes `sbom.cdx.json`. On a
+tag, commondevops `common-release-sign` then signs each file with cosign,
+attests it, verifies signature and attestation, and attaches every file with its
+`.sha256` sidecar to the GitHub Release (SC-SIGN-001, SC-SIGN-004). The release
+notes gain a `pip install` line for the wheel with `#sha256=`, and a last job
+installs that wheel in a digest-pinned `python:3.13-slim` image. A public
+repository installs from the release URL. A private repository installs the
+downloaded asset after the sidecar matches.
+
+The certificate of a signature names the commondevops workflow; the repository
+extension names the caller:
+
+```bash
+cosign verify-blob --bundle <file>.sigstore.json \
+  --certificate-identity-regexp '^https://github\.com/pirlruc/commondevops/\.github/workflows/common-release-sign\.yml@' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-github-workflow-repository <owner>/<repo> <file>
+```
+
+Inputs: `devops_repository` and `devops_ref` (CI-034, as for
+`python-package.yml`), `working_directory`, `python_version`, `build_constraints`
+(required, a hash-locked build backend file relative to `working_directory`; the
+build runs with `--require-hashes`, CI-039), `sign` (default `true`), `attest`
+(default `true`; a private repository without attestations passes `false`) and
+`runs_on`. The optional secret `checkout_token` reads a private DevOps checkout.
+The caller commits a `uv.lock`. A release that exists gets the files added; a
+published asset is never replaced. Artifacts are kept 1 day (CI-041). PyPI
+Trusted Publishing stays in the caller. The caller grants `contents: write`,
+`id-token: write`, and `attestations: write` on the release job.
+
+## Runner of a job
+
+Every reusable workflow takes `runs_on`, a JSON value for `runs-on` with the
+default `"ubuntu-24.04"`. A self-hosted caller passes an array of labels, such as
+`'["self-hosted","linux"]'`. Its runner needs `jq`, and Docker for the container
+jobs, and passes `container_user` to `python-quality.yml`.
+
+## Scan reports
+
+The findings upload of commondevops (`common-scan-upload`) picks the parser by
+file name. The `quality-bundle` artifact of `python-quality.yml` holds
+`gitleaks.json`, `semgrep.json`, `bandit.json`, `pip_audit.json`, `grype.json`
+and `sbom-cdx.json`; pass `pattern: quality-bundle*`. `python-scripts.yml`
+uploads `python-scripts-reports-*` with `bandit.json` (mode `gates`) and one
+`lock-N/pip-audit.json` per audited lock. The CycloneDX ending `-cdx.json` and
+the pip-audit and bandit names need commondevops v6.36.0.
+
+This repository uploads its own reports with an `upload-scans` job, only while the
+repository variable `DEFECTDOJO_URL` is set. `devops-ci.yml` runs it on a push to
+`main` or a manual run: the `common-*-results` of the ops jobs, the `pip_audit.json`
+of `ci-scripts` (`scripts-audit-results`). The reports of the fixture calls
+(`quality-bundle`, `python-scripts-reports-*`) stay out: the fixtures hold findings on
+purpose. `devops-scheduled.yml` runs it after the security orchestrator, the
+published image rescans (`published-*`) included. The secrets `CF_ACCESS_CLIENT_ID` and
+`CF_ACCESS_CLIENT_SECRET` pass Cloudflare Access. A caller does the same with its
+own job; nothing here uploads for it.
 
 ## Dependabot and pins
 
@@ -450,11 +524,37 @@ Schedule is **monthly** ([`.github/dependabot.yml`](../.github/dependabot.yml)).
 under [`.github/dependencies/github-actions-pins.json`](../.github/dependencies/github-actions-pins.json). Apply GitHub Actions bumps via
 `github-actions-pins.json` + `python3 -m scripts.github_actions_pins --check`.
 
-Gitleaks is pinned at `.github/dependencies/gitleaks/` (`version.txt` +
-`linux-amd64.sha256`; the Dockerfile is a human-readable sentinel). Dependabot
-`docker` for that folder 400'd because install is the GitHub release tarball, not
-the image — the docker ecosystem entry is omitted. `qa-secrets-sast` verifies the
-tarball SHA256 (PY-SEC-003 / SC-DEP-001).
+Gitleaks and Semgrep ship in the ci-lint image that the shield job pins by
+digest. `qa-secrets-sast` installs nothing and fails when either is missing
+(PY-SEC-002, PY-SEC-003).
+
+## What the quality gates of `working_directory` cover
+
+`python-quality.yml` measures the folder in `working_directory` and nothing
+above it. The static tools leave out its top-level `scripts/`, every virtual
+environment, `build/`, `dist/`, `node_modules/`, `docs/guardrails`, each nested
+git checkout (an initialized submodule) and `generated_paths`. An average such as
+the maintainability index therefore differs from a run at the repository root
+that reads more files. A local check runs from `working_directory` with the same
+exclusions. Scripts at the repository root are gated by `python-scripts.yml`.
+
+Only the static job runs `ruff check` and `ruff format --check`.
+
+With `uv_workspace: true`, `deptry` runs in each workspace member against that
+member's dependencies and `[tool.deptry]`, and in the root when the root is a
+package. The run fails when a member gives no report. `python-mutation.yml` has
+the same input and then syncs every member (`--all-packages`).
+
+## Job container user
+
+The four container jobs of `python-quality.yml` run as `container_user`, a
+numeric uid with an optional gid, default `1001:1001`: the account of the hosted
+Ubuntu runner, which owns the workspace. A self-hosted runner passes its own
+`id -u`:`id -g`. Root is refused. The one exception is the test job of a caller
+that sets `test_compose_file`: it runs as root, because the Docker socket belongs
+to a host group that the container does not know. The images have no passwd entry
+for the runner uid, so code that calls `pwd.getpwuid` on the current user fails
+there; `HOME` is set.
 
 Semgrep (PY-SEC-002) and Locust stay in isolated `requirements.txt` files because Semgrep’s
 `tomli~=2.0.1` conflicts with pip-audit’s `tomli>=2.2.1`.

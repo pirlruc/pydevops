@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from scripts.quality_gates.jsonutil import parse_float_or_none
+from scripts.floats import parse_float_or_none
 
 
 def _as_float(raw: Any) -> float | None:

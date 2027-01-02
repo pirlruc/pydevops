@@ -66,6 +66,10 @@ def default_python_floors() -> dict[str, float]:
         'min_maintainability_index': 40.0,
         'avg_maintainability_index': 60.0,
         'lint_exception_max_days': 14.0,
+        'type_coverage_min': 95.0,
+        'imprecision_lt_percent': 25.0,
+        'any_exprs_per_kloc_lt': 1.0,
+        'vuln_high_max': 0.0,
     }
 
 
@@ -116,7 +120,7 @@ def load_python_floors(repo_root: Path, *, allow_missing_checkout: bool = True) 
     """
     path = _first_existing(python_threshold_candidates(repo_root))
     defaults = default_python_floors()
-    extra_keys = ('lint_exception_max_days',)
+    extra_keys = tuple(key for key in defaults if key not in PYTHON_FLOOR_KEYS)
     required = PYTHON_FLOOR_KEYS
     if path is None:
         msg = (

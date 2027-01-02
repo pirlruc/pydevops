@@ -1,9 +1,10 @@
 ---
 name: Install application and lint sources
 description: >
-  Installs application dependencies when the workflow says to, writes docstring lint
-  configuration for the chosen convention, and runs check plus format verification.
-  Writes ruff.json and ruff_format.txt into the quality output directory.
+  Installs application dependencies when the workflow says to. With run-ruff it
+  writes docstring lint configuration for the chosen convention, runs check plus
+  format verification, and writes ruff.json and ruff_format.txt into the quality
+  output directory. One job of a run does that (PDO-DES-01).
 inputs:
   workspace:
     required: true
@@ -21,6 +22,10 @@ inputs:
   app-install-command:
     required: false
     default: ''
+  run-ruff:
+    description: When false, install only; another job runs ruff
+    required: false
+    default: 'true'
   installable-app:
     description: When false, do not uv sync an application package
     required: false
@@ -62,6 +67,7 @@ runs:
           run_install
         fi
     - name: Write docstring lint configuration
+      if: inputs.run-ruff == 'true'
       shell: bash
       env:
         INPUT_DOCSTRING_FORMAT: ${{ inputs.docstring-format }}
@@ -115,6 +121,7 @@ runs:
           *) echo "PYDOCLINT_FLAGS=--style=google" >> "$GITHUB_ENV" ;;
         esac
     - name: Run check and format verification
+      if: inputs.run-ruff == 'true'
       shell: bash
       env:
         WS: ${{ inputs.workspace }}
@@ -128,6 +135,13 @@ runs:
         cd "$WS/$WD"
         # scripts/** is the top-level tooling directory. A package named scripts is scanned.
         excludes=(--exclude .devops --exclude 'scripts/**')
+        # Dependencies, build output and submodules are not the caller's code (PDO-BUG-02).
+        trees="$(bash "${GITHUB_ACTION_PATH}/../../../scripts/third_party_trees.sh" .)"
+        while IFS= read -r tree; do
+          if [ -n "${tree}" ]; then
+            excludes+=(--exclude "${tree}")
+          fi
+        done <<<"${trees}"
         if [ -n "${GENERATED}" ]; then
           # Commas, spaces, and line breaks all separate entries (PDO-LISTALL-001).
           mapfile -t _gen_items < <(printf '%s\n' "${GENERATED}" | tr ', \t\r' '[\n*4]' | sed '/^$/d')

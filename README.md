@@ -1,5 +1,7 @@
 # DevOps Quality-as-a-Service
 
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 Reusable GitHub Actions quality gates for Python projects.
 
 The workflows use uv, Ruff, Pylint, Mypy, coverage, an SBOM, and SAST. DAST is optional.
@@ -36,7 +38,6 @@ jobs:
       strictness_level: High
       docstring_format: Google
       enable_dast: false
-      license_deny_list: '["GPL-3.0-only"]'
     secrets:
       caller_pat: ${{ secrets.caller_pat }}
 ```
@@ -66,7 +67,7 @@ Pin it by digest. The pull command and the tag table are in the image docs linke
 | `.github/config/`                          | zizmor, Semgrep rules, `python-support-versions.json`                             |
 | `.github/actions/install-uv`               | Composite: uv CLI from `uv-version.txt`                                           |
 | `.github/actions/setup-uv-python`          | Composite: uv + `uv python install` (callers from `.devops`)                      |
-| `.github/actions/qa-*`                     | Composites: secrets/SAST, toolchain, app+Ruff, phased `ci_run_quality.sh`         |
+| `.github/actions/qa-*`                     | Composites: secrets/SAST, app+Ruff, phased `ci_run_quality.sh`                    |
 | `.github/config/semgrep/python-custom.yml` | Custom Semgrep rules                                                              |
 | `scripts/`                                 | Metrics, gates, CI bundle shell script                                            |
 | `examples/`                                | Minimal caller workflow samples                                                   |
@@ -87,3 +88,7 @@ Configure [Trusted Publishing](https://docs.pypi.org/trusted-publishers/) for th
 PyPI, create a **`pypi`**
 [environment](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment)
 with any required approvals, then run **Publish to PyPI** via **`workflow_dispatch`**.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

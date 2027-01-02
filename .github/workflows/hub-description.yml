@@ -1,5 +1,7 @@
 # Push the ci-python Docker Hub Overview without rebuilding the image.
-# The called workflow is containerdevops 6.27.0.
+# The called workflow is containerdevops 6.28.0.
+# The push is skipped with a notice when the variable DOCKERHUB_PUBLISH is false
+# or a Docker Hub secret is not set.
 # Push to main when the Hub page changes. A release event republishes the image.
 
 name: Hub description
@@ -21,10 +23,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A job condition cannot read a secret, so a step decides for the job below.
+  # Docker Hub stays on while its secrets exist; DOCKERHUB_PUBLISH=false turns
+  # it off (REL-PUB-002).
+  settings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      dockerhub: ${{ steps.hub.outputs.dockerhub }}
+    steps:
+      - name: Decide whether Docker Hub is used
+        id: hub
+        env:
+          TURNED_OFF: ${{ vars.DOCKERHUB_PUBLISH == 'false' }}
+          HAS_USERNAME: ${{ secrets.DOCKERHUB_USERNAME != '' }}
+          HAS_TOKEN: ${{ secrets.DOCKERHUB_DESCRIPTION_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+          dockerhub=false
+          if [[ "${TURNED_OFF}" == "true" ]]; then
+            echo "::notice::Docker Hub was skipped: DOCKERHUB_PUBLISH is false."
+          elif [[ "${HAS_USERNAME}" != "true" || "${HAS_TOKEN}" != "true" ]]; then
+            echo "::notice::Docker Hub was skipped: DOCKERHUB_USERNAME or DOCKERHUB_DESCRIPTION_TOKEN is not set."
+          else
+            dockerhub=true
+          fi
+          echo "dockerhub=${dockerhub}" >> "${GITHUB_OUTPUT}"
+
   ci-python:
+    needs: settings
+    if: needs.settings.outputs.dockerhub == 'true'
     permissions:
       contents: read
-    uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@ddad4e921bbc52089d9b18ca6f1886cf6a3065ef # 6.27.0
+    uses: pirlruc/containerdevops/.github/workflows/container-hub-description.yml@46242787982d0d0ada255945672c7884c1480dfc # 6.28.0
     with:
       dockerhub_image: pirlruc/ci-python
       dockerhub_readme: docs/docker-hub.md

@@ -5,6 +5,49 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- The `ci-python` publish and the Hub Overview push leave Docker Hub out, with a notice, when its secrets are not set or the variable `DOCKERHUB_PUBLISH` is `false`. With the secrets set, Docker Hub is published as before (REL-PUB-002).
+- Every reusable workflow takes `runs_on`, default `"ubuntu-24.04"` (PDO-NJORD-001).
+- `python-quality.yml` takes `license_own_package`: the license gate leaves out the caller's own package, matched by its exact name, as the commondevops gate does (SC-LIC-004, PDO-DES-01).
+- `python-release.yml` takes `sign` and `attest`; `python-mutation.yml` takes `uv_workspace`; `python-quality.yml` takes `container_user`.
+- `python-scripts.yml` uploads `python-scripts-reports-*` with `bandit.json` and `pip-audit.json`, and the shield writes `semgrep.json`.
+- This repository sends its scan reports to DefectDojo through commondevops `common-scan-upload` on a push to `main`, a manual run and the weekly run, while the variable `DEFECTDOJO_URL` is set (CI-071, CMN-SCANUPLOAD-002). The fixture reports stay out, because the fixtures hold findings on purpose.
+- `python-scripts.yml` takes `lint_folders` (more folders for ruff and the format check), `audit` (pip-audit in mode gates, off by default) and the optional secret `guardrails_token`, which checks out only the submodule that holds `profile` (PDO-SCRIPTSFIT-001).
+- `python-mutation.yml` takes the optional secret `guardrails_token` with the same meaning (PDO-MUTPROFILE-001).
+
+### Changed
+
+- The containerdevops pin moves from 6.27.0 to 6.28.0 (`46242787982d0d0ada255945672c7884c1480dfc`) in the `ci-python` image pipeline, its `scripts_ref`, the Hub Overview push and the registry sweep. In the `ci-python` publish, a failed cosign signature, attestation, provenance or platform check now fails the job, and the lint job runs with ci-lint 6.36.0 (PDO-PIN-019-T5).
+- **Breaking.** The licence of the repository, the package and the `ci-python` image changes from MIT to Apache-2.0, with a `NOTICE` file (PDO-NJORD-001-T1, SC-LIC-003).
+- **Breaking.** `python-quality.yml` runs its job containers as `container_user` (default `1001:1001`) instead of root, so `app_install_command` cannot use `apt-get` or write outside the workspace and `HOME`. A test job with `test_compose_file` stays root. The shield no longer downloads gitleaks when the image lacks it (PDO-SEC-01).
+- **Breaking.** `python-release.yml` needs a committed `uv.lock`, a tag equal to the project version and metadata that passes `twine check --strict`. It signs and publishes through commondevops `common-release-sign`, so a release gains `.sigstore.json` files and a `.sha256` for the SBOM, and a published asset is never replaced (PDO-BUG-04, SC-SIGN-001).
+- **Breaking.** The SBOM in the quality bundle is `sbom-cdx.json`, not `sbom-cyclonedx.json`.
+- With `uv_workspace`, `deptry` runs in each workspace member. Only the static job runs ruff.
+- The self-repository guard reads `job.workflow_repository`, so it holds under another owner.
+- **Breaking.** The license gate of `python-quality.yml` now runs. Until this release the step ran a script with no entry point, so SC-LIC-001 checked nothing; a caller with a denied license, or without an SPDX SBOM, now fails. `NOASSERTION` in `licenseConcluded` no longer hides `licenseDeclared`, deny and allow entries match whole SPDX ids (a `GPL` entry no longer matches `LGPL`), `AND`/`OR` expressions are read, and an SBOM without a package list fails (PDO-AUDIT22-001).
+- **Breaking.** A `recorded_mi` value below `min_maintainability_index` fails unless `docs/guardrail-deviations.yml` has an approved, unexpired entry with that `key` and a `repo_value` at or below it (PY-CPLX-002, CI-067).
+- **Breaking.** A `license_deny_list` that drops an org entry, including `[]`, fails unless `docs/guardrail-deviations.yml` has an approved, unexpired entry with `key: license_deny_list` whose `repo_value` the list covers. Remove the input to keep the org list (SC-LIC-001, CI-067).
+- **Breaking.** `type_coverage_min`, `imprecision_lt_percent`, `any_exprs_per_kloc_lt` and `vuln_high_max` are read from the profile. A caller profile that holds them sets them on any tier, and a value looser than guardrails 1.25.3 needs a deviation with that `key` (PDO-AUDIT22-001).
+- **Breaking.** A coverage, complexity, maintainability or docstring floor of a caller profile that is looser than the org one fails unless `docs/guardrail-deviations.yml` has an approved, unexpired entry with that `key` and a `repo_value` that covers it. This holds for `python-quality.yml` and for the `profile` of `python-scripts.yml`. Stricter floors need no record (PDO-AUDIT22-001-T20).
+- The quality comment of a pull request is updated in place.
+- The Dependabot uv cooldown is 8 days, and the two pip entries attach the git registry with `insecure-external-code-execution: allow` (SC-DEP-005).
+- The seven vendored copies of the suppression checker, which nothing ran, are deleted. The workflows run the pinned one.
+- Every commondevops pin moves from v6.33.0 to v6.36.1, and the ci-lint image of the shield job and the ci-supply-chain image of `common-supply-chain.yml` move to the 6.36.0 digests. `ops-repo-ci` gets `scaffold_token` and runs the Dependabot policy check (PDO-PIN-019).
+
+### Removed
+
+- The composite action `qa-install-toolchain`, which no workflow used and which downloaded syft and grype without `--fail` or a timeout, and its four syft and grype pin files. A caller that names it at `main` must stay on a release (PDO-PIN-019).
+
+### Fixed
+
+- The static tools leave out virtual environments, `build/`, `dist/`, `node_modules/`, `docs/guardrails` and nested git checkouts. jscpd kept only its last `--ignore`, so `.venv` was scanned (PDO-BUG-02).
+- The scheduled mode of `python-scripts.yml` stages each module at its own path, treats `*_test.py` as a test, and creates the folder of an `also_copy` file (PDO-ALSOCOPY-001).
+- A warning during the import of `conftest.py` no longer fails the Hypothesis profile gate (PDO-PROFILEOUT-001).
+- `setup-uv-python` runs `apt-get` for gzip only as root. A non-root job in an image without gzip unpacks uv through a Python stand-in for `gzip -d`, so the static, supply-chain and test jobs run in the published `ci-python` image as `container_user` (PDO-SEC-01).
+- `ci-python` Debian installs gzip and the current jq package; the old jq pin was gone from the package index, so the image did not build.
+- The threshold drift check compares block lists, nested values and quoted `#`; the mutation gate refuses a boolean count; `scripts.radon_metrics` can be imported first; the vendored profiles carry the keys of guardrails 1.25.3.
+
 ## [4.1.0] - 2026-12-23
 
 ### Added

@@ -4,11 +4,19 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
   QUALITY_OUTPUT_DIR: ${{ github.workspace }}/quality-output
   CONSUMER_THRESHOLDS: ${{ github.workspace }}/${{ inputs.working_directory }}/docs/guardrails/python/profile.thresholds.yml
+  # Records of the caller for a value looser than the org one. The gates run in .devops.
+  GUARDRAIL_DEVIATIONS: ${{ github.workspace }}/docs/guardrail-deviations.yml
   VULTURE_DEPTRY_GATE: ${{ inputs.vulture_deptry_gate }}
+  # deptry runs in each member of a uv workspace.
+  QUALITY_UV_WORKSPACE: ${{ inputs.uv_workspace }}
   HYPOTHESIS_PROFILE: ${{ inputs.hypothesis_profile }}
 on:
   workflow_call:
     inputs:
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        type: string
+        default: '"ubuntu-24.04"'
       strictness_level:
         description: Low, Medium, or High gate thresholds
         type: string
@@ -25,24 +33,32 @@ on:
         type: boolean
         default: false
       license_deny_list:
-        description: JSON array of license substrings to forbid (SPDX SBOM).
-          Default is the org SC-LIC-001 list. GPL is omitted because it matches LGPL.
+        description: JSON array of SPDX ids to forbid (SPDX SBOM). Default is the
+          org SC-LIC-001 list. Adding entries is free; a list that drops an org
+          entry needs a docs/guardrail-deviations.yml entry with key license_deny_list.
         type: string
         default: '["AGPL-3.0", "SSPL-1.0", "BUSL-1.1", "Commons-Clause", "CC-BY-NC"]'
       license_allow_list:
         description: JSON array of SPDX allow-list patterns (SC-LIC-001). Empty keeps deny-list-only.
         type: string
         default: '[]'
+      license_own_package:
+        description: >-
+          Exact name of the caller's own package in the SBOM, which the license
+          gate leaves out (SC-LIC-004, SC-LIC-005). A name that is not in the
+          SBOM fails.
+        type: string
+        default: ''
       devops_repository:
         description: >
-          DevOps owner/name. Required for callers other than pirlruc/pydevops.
+          DevOps owner/name. Required unless the caller is this repository.
           Must match the uses pin (CI-034). github.workflow_ref is the caller, not this file.
         type: string
         default: ''
         required: false
       devops_ref:
         description: >
-          DevOps git ref. Required for callers other than pirlruc/pydevops.
+          DevOps git ref. Required unless the caller is this repository.
           Must match the uses pin (CI-034). Prefer a commit SHA.
         type: string
         default: ''
@@ -68,6 +84,14 @@ on:
           Set this when the package owner is another account.
         type: string
         default: ''
+      container_user:
+        description: >-
+          Numeric uid, or uid:gid, that the job containers run as. It is the
+          account of the runner, which owns the workspace: 1001 on the hosted
+          Ubuntu runners. A self-hosted runner passes its own. Root is refused;
+          the test job runs as root only with test_compose_file.
+        type: string
+        default: '1001:1001'
       vulture_deptry_gate:
         description: >-
           Fail on dead code (vulture) and on an unused, missing, or transitive
@@ -159,6 +183,10 @@ on:
         value: ${{ jobs.quality-report.outputs.gates_passed }}
   workflow_dispatch:
     inputs:
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        type: string
+        default: '"ubuntu-24.04"'
       strictness_level:
         type: choice
         options: [Low, Medium, High]
@@ -178,14 +206,17 @@ on:
       license_allow_list:
         type: string
         default: '[]'
+      license_own_package:
+        type: string
+        default: ''
       devops_repository:
         description: >
-          DevOps owner/name. Required unless this repo is pirlruc/pydevops (CI-034).
+          DevOps owner/name. Required unless the caller is this repository (CI-034).
         type: string
         default: ''
       devops_ref:
         description: >
-          DevOps git ref matching the uses pin. Required unless this repo is pirlruc/pydevops.
+          DevOps git ref matching the uses pin. Required unless the caller is this repository.
         type: string
         default: ''
       working_directory:
@@ -227,7 +258,7 @@ concurrency:
 jobs:
   devops-coordinates:
     name: Resolve DevOps checkout (workflow ref or inputs)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 5
     # No checkout and no API call, so no token scope (CI-025).
     permissions: {}
@@ -241,6 +272,8 @@ jobs:
         env:
           INPUT_DEVOPS_REPO: ${{ inputs.devops_repository }}
           INPUT_DEVOPS_REF: ${{ inputs.devops_ref }}
+          JOB: ${{ toJSON(job) }}
+          INPUT_CONTAINER_USER: ${{ inputs.container_user || '1001:1001' }}
           INPUT_PYTHON_VERSION: ${{ inputs.python_version }}
           INPUT_PYTHON_VERSIONS: ${{ inputs.python_versions }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -251,7 +284,10 @@ jobs:
           ref="${INPUT_DEVOPS_REF:-}"
           # github.workflow_ref is the caller workflow, not this reusable file (CI-034).
           if [ -z "${repo}" ] || [ -z "${ref}" ]; then
-            if [ "${GITHUB_REPOSITORY}" = "pirlruc/pydevops" ]; then
+            # The repository that holds this file, whoever owns it. github.*
+            # names the caller; the job context names the workflow.
+            self="$(jq -r '.workflow_repository // ""' <<< "${JOB}")"
+            if [ "${GITHUB_REPOSITORY}" = "${self}" ]; then
               repo="${repo:-${GITHUB_REPOSITORY}}"
               ref="${ref:-${GITHUB_SHA}}"
             else
@@ -275,6 +311,11 @@ jobs:
             exit 1
           fi
           # <<< devops_ref guard
+          # The value goes into docker options: one uid, optionally with a gid.
+          if [[ ! "${INPUT_CONTAINER_USER}" =~ ^[1-9][0-9]*(:[0-9]+)?$ ]]; then
+            echo "::error::container_user must be a numeric uid other than 0, not '${INPUT_CONTAINER_USER}'"
+            exit 1
+          fi
           echo "repository=${repo}" >> "${GITHUB_OUTPUT}"
           echo "ref=${ref}" >> "${GITHUB_OUTPUT}"
           python3 - <<'PY'
@@ -311,16 +352,17 @@ jobs:
   quality-shield:
     name: Job 1 — Shield (secrets + Semgrep SARIF)
     needs: devops-coordinates
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     container:
-      image: ghcr.io/pirlruc/ci-lint@sha256:2794301842c92ac6c63b75bdae7ca4f833f4cc4d20ca28b23664bf0414af38b3
+      image: ghcr.io/pirlruc/ci-lint@sha256:d6d41226bf672c4aedc7409378375d4e48d2de0f7d67daccd8a94b295753e7f4 # 6.36.0 debian amd64
       credentials:
         username: ${{ inputs.container_username || github.actor }}
         password: ${{ secrets.container_token || secrets.GITHUB_TOKEN }}
-      # ci-lint has no git and runs as uid 1000. Root can write the runner
-      # temp dir. The git mount is the same closure common-infra-lint uses.
+      # ci-lint has no git and runs as uid 1000, which cannot write the
+      # workspace; the runner's uid owns it. The git mount is the same closure
+      # common-infra-lint uses.
       options: >-
-        --user root
+        --user ${{ inputs.container_user || '1001:1001' }}
         -v /usr/bin/git:/usr/bin/git:ro
         -v /usr/lib/git-core:/usr/lib/git-core:ro
         -v /usr/lib/x86_64-linux-gnu/libcurl-gnutls.so.4:/usr/lib/x86_64-linux-gnu/libcurl-gnutls.so.4:ro
@@ -415,14 +457,15 @@ jobs:
   quality-static:
     name: Job 2 — Static analysis (Gatekeeper)
     needs: [devops-coordinates, quality-shield]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     container:
       image: ghcr.io/pirlruc/ci-python@sha256:92eca37f544788ac14c72841ed66e05403fd04de09ef082e2eeb7e2a9777d87a
       credentials:
         username: ${{ inputs.container_username || github.actor }}
         password: ${{ secrets.container_token || secrets.GITHUB_TOKEN }}
-      # The image runs as uid 1000, which cannot write the runner temp dir.
-      options: --user root
+      # The image runs as uid 1000, which cannot write the workspace; the
+      # runner's uid owns it (PDO-SEC-01).
+      options: --user ${{ inputs.container_user || '1001:1001' }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -514,14 +557,15 @@ jobs:
   quality-supply-chain:
     name: Job 3 — Supply chain & SBOM
     needs: [devops-coordinates, quality-shield]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     container:
       image: ghcr.io/pirlruc/ci-python@sha256:92eca37f544788ac14c72841ed66e05403fd04de09ef082e2eeb7e2a9777d87a
       credentials:
         username: ${{ inputs.container_username || github.actor }}
         password: ${{ secrets.container_token || secrets.GITHUB_TOKEN }}
-      # The image runs as uid 1000, which cannot write the runner temp dir.
-      options: --user root
+      # The image runs as uid 1000, which cannot write the workspace; the
+      # runner's uid owns it (PDO-SEC-01).
+      options: --user ${{ inputs.container_user || '1001:1001' }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -579,7 +623,7 @@ jobs:
           uv sync --directory "${DEVOPS}"
       - name: Create quality output directory
         run: mkdir -p "$QUALITY_OUTPUT_DIR"
-      - name: Install app and run style checks
+      - name: Install app
         uses: ./.devops/.github/actions/qa-app-install-and-ruff
         with:
           workspace: ${{ github.workspace }}
@@ -589,6 +633,7 @@ jobs:
           docstring-format: ${{ inputs.docstring_format }}
           github-event-name: ${{ github.event_name }}
           app-install-command: ${{ inputs.uv_workspace && 'uv sync --all-packages --all-extras --frozen' || inputs.app_install_command || '' }}
+          run-ruff: 'false'
           installable-app: ${{ inputs.installable_app }}
           generated-paths: ${{ inputs.generated_paths }}
       - name: Run security quality phase
@@ -616,17 +661,20 @@ jobs:
       fail-fast: false
       matrix:
         python_version: ${{ fromJSON(needs.devops-coordinates.outputs.python_versions) }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     container:
       image: ghcr.io/pirlruc/ci-python@sha256:92eca37f544788ac14c72841ed66e05403fd04de09ef082e2eeb7e2a9777d87a
       credentials:
         username: ${{ inputs.container_username || github.actor }}
         password: ${{ secrets.container_token || secrets.GITHUB_TOKEN }}
-      # The image runs as uid 1000, which cannot write the runner temp dir.
-      # The socket mount is present only when the caller starts Compose
-      # services. host-gateway reaches ports published on the runner.
-      # --network host conflicts with the runner's own network.
-      options: --user root ${{ inputs.test_compose_file != '' && '--add-host=host.docker.internal:host-gateway -v /var/run/docker.sock:/var/run/docker.sock' || '' }}
+      # The image runs as uid 1000, which cannot write the workspace; the
+      # runner's uid owns it. Root only when the caller starts Compose
+      # services: the Docker socket belongs to a host group that the container
+      # does not know, and the Compose client is installed at run time. The
+      # socket already gives the job the runner's daemon. host-gateway reaches
+      # ports published on the runner; --network host conflicts with the
+      # runner's own network.
+      options: --user ${{ inputs.test_compose_file != '' && 'root' || inputs.container_user || '1001:1001' }} ${{ inputs.test_compose_file != '' && '--add-host=host.docker.internal:host-gateway -v /var/run/docker.sock:/var/run/docker.sock' || '' }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -684,7 +732,7 @@ jobs:
           uv sync --directory "${DEVOPS}"
       - name: Create quality output directory
         run: mkdir -p "$QUALITY_OUTPUT_DIR"
-      - name: Install app and run style checks
+      - name: Install app
         uses: ./.devops/.github/actions/qa-app-install-and-ruff
         with:
           workspace: ${{ github.workspace }}
@@ -694,6 +742,7 @@ jobs:
           docstring-format: ${{ inputs.docstring_format }}
           github-event-name: ${{ github.event_name }}
           app-install-command: ${{ inputs.uv_workspace && 'uv sync --all-packages --all-extras --frozen' || inputs.app_install_command || '' }}
+          run-ruff: 'false'
           installable-app: ${{ inputs.installable_app }}
           generated-paths: ${{ inputs.generated_paths }}
       - name: Start test services
@@ -711,7 +760,7 @@ jobs:
               apt-get update
               apt-get install -y --no-install-recommends ca-certificates curl
             fi
-            curl -fsSL --retry 5 --retry-delay 2 -o /usr/local/bin/docker-compose \
+            curl -fsSL --proto '=https' --retry 5 --retry-delay 2 --max-time 120 -o /usr/local/bin/docker-compose \
               https://github.com/docker/compose/releases/download/v2.32.4/docker-compose-linux-x86_64
             echo 'ed1917fb54db184192ea9d0717bcd59e3662ea79db48bff36d3475516c480a6b  /usr/local/bin/docker-compose' \
               | sha256sum -c -
@@ -767,7 +816,7 @@ jobs:
       - quality-supply-chain
       - quality-test
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 20
     outputs:
       gates_passed: ${{ steps.gates-out.outputs.passed }}
@@ -851,11 +900,12 @@ jobs:
           SPDX_SBOM_PATH: ${{ env.QUALITY_OUTPUT_DIR }}/sbom-spdx.json
           LICENSE_DENY_LIST: ${{ inputs.license_deny_list }}
           LICENSE_ALLOW_LIST: ${{ inputs.license_allow_list }}
+          LICENSE_OWN_PACKAGE: ${{ inputs.license_own_package }}
           UV_PYTHON: "3.13"
           DEVOPS_ROOT: ${{ github.workspace }}/.devops
         run: |
           uv run --python "${UV_PYTHON}" --directory "${DEVOPS_ROOT}" \
-            python scripts/license_gate.py
+            python -m scripts.license_gate
       - id: evaluate-gates
         name: Evaluate configured quality gates
         continue-on-error: true
@@ -890,6 +940,8 @@ jobs:
           UV_PYTHON: "3.13"
           DEVOPS_ROOT: ${{ github.workspace }}/.devops
           COMMENT_FILE: ${{ github.workspace }}/quality-pr-comment.md
+          # Two calls in one pull request keep one comment each.
+          QUALITY_COMMENT_KEY: ${{ inputs.working_directory }}/${{ inputs.concurrency_suffix }}
         run: |
           if ! uv run --python "${UV_PYTHON}" --directory "${DEVOPS_ROOT}" \
             python -m scripts.pr_comment_markdown > "${COMMENT_FILE}"; then
@@ -941,7 +993,7 @@ jobs:
       always() && github.event.pull_request.user.login != 'dependabot[bot]' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -978,17 +1030,23 @@ jobs:
             if (!fs.existsSync(path)) return;
             const body = fs.readFileSync(path, 'utf8');
             if (!body.trim()) return;
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body,
-            });
+            const target = { owner: context.repo.owner, repo: context.repo.repo };
+            const marker = body.split('\n', 1)[0];
+            const comments = await github.paginate(github.rest.issues.listComments,
+              { ...target, issue_number: context.issue.number, per_page: 100 });
+            const previous = marker.startsWith('<!-- pydevops-quality ')
+              && comments.find((c) => (c.body || '').split(/\r?\n/, 1)[0] === marker);
+            if (previous) {
+              await github.rest.issues.updateComment({ ...target, comment_id: previous.id, body });
+            } else {
+              await github.rest.issues.createComment(
+                { ...target, issue_number: context.issue.number, body });
+            }
   quality-dast:
     name: Dynamic analysis (ZAP + Locust)
     if: ${{ inputs.enable_dast == true }}
     needs: [devops-coordinates, quality-test]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: 60
     permissions:
       contents: read

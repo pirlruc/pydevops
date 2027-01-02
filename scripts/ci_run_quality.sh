@@ -88,15 +88,36 @@ if [[ -n "${GENERATED_PATHS:-}" ]]; then
         RUFF_EXCLUDE_ARGS+=(--exclude "${_gen}")
     done
 fi
+# Dependencies, build output, submodules and virtual environments are not the
+# caller's code. Every static tool leaves them out (PDO-BUG-02).
+TREES_TXT="$(bash "${SCRIPT_DIR}/third_party_trees.sh" .)"
+TREES=()
+if [[ -n "${TREES_TXT}" ]]; then
+    mapfile -t TREES <<<"${TREES_TXT}"
+fi
+TREE_RE=""
+for _tree in "${TREES[@]}"; do
+    # Escape what a regular expression reads. A $ closes the class, so the
+    # pattern holds nothing that looks like an expansion.
+    _esc="$(printf '%s' "${_tree}" | sed -e 's/[.[\*^()+?{|$]/\\&/g')"
+    TREE_RE="${TREE_RE:+${TREE_RE}|}^(\./)?${_esc}(/|$)"
+    RUFF_EXCLUDE_ARGS+=(--exclude "${_tree}")
+done
 ROOT_SCRIPTS_RE='^(\./)?scripts(/|$)'
 IGNORE_PATHS="${IGNORE_PYLINT}|${ROOT_SCRIPTS_RE}"
 if [[ -n "${GEN_RE}" ]]; then
     IGNORE_PATHS="${IGNORE_PATHS}|${GEN_RE}"
 fi
+if [[ -n "${TREE_RE}" ]]; then
+    IGNORE_PATHS="${IGNORE_PATHS}|${TREE_RE}"
+fi
 RADON_EXCLUDE=".venv,scripts/*"
 if [[ -n "${GEN_RADON}" ]]; then
     RADON_EXCLUDE="${RADON_EXCLUDE},${GEN_RADON}"
 fi
+for _tree in "${TREES[@]}"; do
+    RADON_EXCLUDE="${RADON_EXCLUDE},${_tree}/*,./${_tree}/*"
+done
 
 QUALITY_PHASES_RAW="${QUALITY_PHASES:-all}"
 mapfile -t _parts < <(split_list "${QUALITY_PHASES_RAW}" | tr '[:upper:]' '[:lower:]')
@@ -127,7 +148,11 @@ done
 if [[ "${want_static}" == "1" ]]; then
     # CLOC (SLOC / comment lines for metrics)
     if command -v cloc >/dev/null 2>&1; then
-        cloc . --json --out="$OUT/cloc.json" --include-lang=Python --exclude-dir=.devops,.git,.venv,dist,build,htmlcov || true
+        cloc_args=(--json --out="$OUT/cloc.json" --include-lang=Python "--exclude-dir=.devops,.git,.venv,dist,build,htmlcov")
+        if [[ -n "${TREE_RE}" ]]; then
+            cloc_args+=(--fullpath "--not-match-d=${TREE_RE}")
+        fi
+        cloc . "${cloc_args[@]}" || true
     else
         if [[ "${_high}" == "1" ]]; then
             rm -f "$OUT/cloc.json"
@@ -199,6 +224,9 @@ if [[ "${want_static}" == "1" ]]; then
         if [[ -n "${GEN_RE}" ]]; then
             mypy_exclude="${mypy_exclude}|${GEN_RE}"
         fi
+        if [[ -n "${TREE_RE}" ]]; then
+            mypy_exclude="${mypy_exclude}|${TREE_RE}"
+        fi
         mypy_args=(. --exclude "${mypy_exclude}" --show-error-codes
             --lineprecision-report "$OUT/mypy-reports/lineprecision"
             --any-exprs-report "$OUT/mypy-reports/anyexprs")
@@ -220,6 +248,9 @@ if [[ "${want_static}" == "1" ]]; then
         if [[ -n "${GEN_RE}" ]]; then
             pydoc_exclude="${pydoc_exclude}|${GEN_RE}"
         fi
+        if [[ -n "${TREE_RE}" ]]; then
+            pydoc_exclude="${pydoc_exclude}|${TREE_RE}"
+        fi
         # shellcheck disable=SC2086
         pydoclint . --exclude "${pydoc_exclude}" ${PYDOCLINT_FLAGS:-} >"$OUT/pydoclint.txt" 2>&1 || true
     else
@@ -233,8 +264,8 @@ if [[ "${want_static}" == "1" ]]; then
     # Interrogate (docstring coverage)
     echo "quality: interrogate"
     if command -v interrogate >/dev/null 2>&1; then
-        interrogate_cmd=(interrogate . -vv -e .devops)
-        for _gen in "${GEN_PATHS[@]}"; do
+        interrogate_cmd=(interrogate . -vv)
+        for _gen in "${TREES[@]}" "${GEN_PATHS[@]}"; do
             interrogate_cmd+=(-e "${_gen}")
         done
         "${interrogate_cmd[@]}" >"$OUT/interrogate.txt" 2>&1 || true
@@ -248,9 +279,14 @@ if [[ "${want_static}" == "1" ]]; then
 
     # jscpd. Prefer the image binary. npx can sit on the network with no log.
     echo "quality: jscpd"
+    # One --ignore: a repeated flag keeps only its last value (PDO-BUG-02).
+    jscpd_ignore="**/.devops/**,**/.github/scaffold/**"
+    for _tree in "${TREES[@]}" "${GEN_PATHS[@]}"; do
+        jscpd_ignore="${jscpd_ignore},${_tree}/**,${PWD}/${_tree}/**"
+    done
     if command -v jscpd >/dev/null 2>&1; then
         jscpd . --reporters json --output "$OUT" --format python \
-            --ignore "**/.devops/**" --ignore "**/docs/guardrails/**" --ignore "**/.github/scaffold/**" \
+            --ignore "${jscpd_ignore}" \
             --min-lines 5 --min-tokens 50 2>"$OUT/jscpd.stderr" || true
     elif command -v npx >/dev/null 2>&1; then
         JSCPD_PREFIX="${DEVOPS_DIR}/.github/dependencies/jscpd"
@@ -259,9 +295,9 @@ if [[ "${want_static}" == "1" ]]; then
                 python3 -c "import json, re, sys; v=json.load(open(sys.argv[1]))['dependencies']['jscpd']; m=re.search(r'(\d+\.\d+\.\d+)', str(v)); print(m.group(1) if m else str(v).strip())" "${JSCPD_PREFIX}/package.json" 2>/dev/null || true
             )
             [[ -z "${JSCPD_VER}" ]] && JSCPD_VER="5.3.2"
-            npx --yes "jscpd@${JSCPD_VER}" . --reporters json --output "$OUT" --format python --min-lines 5 --min-tokens 50 2>"$OUT/jscpd.stderr" || true
+            npx --yes "jscpd@${JSCPD_VER}" . --reporters json --output "$OUT" --format python --ignore "${jscpd_ignore}" --min-lines 5 --min-tokens 50 2>"$OUT/jscpd.stderr" || true
         else
-            npx --yes jscpd@5.3.2 . --reporters json --output "$OUT" --format python --min-lines 5 --min-tokens 50 2>"$OUT/jscpd.stderr" || true
+            npx --yes jscpd@5.3.2 . --reporters json --output "$OUT" --format python --ignore "${jscpd_ignore}" --min-lines 5 --min-tokens 50 2>"$OUT/jscpd.stderr" || true
         fi
         if [[ -f "$OUT/jscpd-report.json" ]]; then
             :
@@ -338,7 +374,7 @@ if [[ "${want_security}" == "1" ]]; then
         fi
         # site-packages are not the caller's code. Scaffold copies are not either.
         bandit_skip="./.devops,./.venv,./.github/scaffold"
-        for _gen in "${GEN_PATHS[@]}"; do
+        for _gen in "${TREES[@]}" "${GEN_PATHS[@]}"; do
             bandit_skip="${bandit_skip},./${_gen}"
         done
         bandit -q "${bandit_config[@]}" -r . -x "${bandit_skip}" \
@@ -350,8 +386,15 @@ if [[ "${want_security}" == "1" ]]; then
     # deptry. With VULTURE_DEPTRY_GATE the JSON report is gated (PY-QUAL-003).
     # Without the tool the JSON is not written, so the gate fails closed.
     rm -f "$OUT/deptry.json"
-    if command -v deptry >/dev/null 2>&1; then
-        deptry . --json-output "$OUT/deptry.json" >"$OUT/deptry.txt" 2>&1 || true
+    if [[ "${QUALITY_UV_WORKSPACE:-false}" == "true" ]]; then
+        # A workspace root has no one dependency list, so each member is checked.
+        python3 "${SCRIPT_DIR}/workspace_deptry.py" --output "$OUT/deptry.json" >"$OUT/deptry.txt" 2>&1 || true
+    elif command -v deptry >/dev/null 2>&1; then
+        deptry_args=(. --json-output "$OUT/deptry.json")
+        if [[ -n "${TREE_RE}" ]]; then
+            deptry_args+=(--extend-exclude "${TREE_RE}")
+        fi
+        deptry "${deptry_args[@]}" >"$OUT/deptry.txt" 2>&1 || true
     else
         echo "deptry not installed" >"$OUT/deptry.txt"
     fi
@@ -363,6 +406,10 @@ if [[ "${want_security}" == "1" ]]; then
         vulture_exclude=".devops,.venv,.github,build,dist"
         for _gen in "${GEN_PATHS[@]}"; do
             vulture_exclude="${vulture_exclude},${_gen}"
+        done
+        # vulture matches absolute paths.
+        for _tree in "${TREES[@]}"; do
+            vulture_exclude="${vulture_exclude},${PWD}/${_tree}/*"
         done
         vulture_rc=0
         vulture . --exclude "${vulture_exclude}" >"$OUT/vulture.txt" 2>&1 || vulture_rc=$?
@@ -378,15 +425,15 @@ if [[ "${want_security}" == "1" ]]; then
 
     # Syft SBOMs
     if command -v syft >/dev/null 2>&1; then
-        syft scan dir:. -o cyclonedx-json="$OUT/sbom-cyclonedx.json" 2>"$OUT/syft.stderr" || true
+        syft scan dir:. -o cyclonedx-json="$OUT/sbom-cdx.json" 2>"$OUT/syft.stderr" || true
         syft scan dir:. -o spdx-json="$OUT/sbom-spdx.json" 2>>"$OUT/syft.stderr" || true
     else
-        rm -f "$OUT/sbom-cyclonedx.json" "$OUT/sbom-spdx.json"
+        rm -f "$OUT/sbom-cdx.json" "$OUT/sbom-spdx.json"
     fi
 
     # Grype (SBOM)
-    if command -v grype >/dev/null 2>&1 && [[ -f "$OUT/sbom-cyclonedx.json" ]]; then
-        grype "sbom:$OUT/sbom-cyclonedx.json" -o json >"$OUT/grype.json" 2>"$OUT/grype.stderr" || true
+    if command -v grype >/dev/null 2>&1 && [[ -f "$OUT/sbom-cdx.json" ]]; then
+        grype "sbom:$OUT/sbom-cdx.json" -o json >"$OUT/grype.json" 2>"$OUT/grype.stderr" || true
     else
         rm -f "$OUT/grype.json"
     fi
@@ -414,14 +461,14 @@ elif [[ "${want_test}" == "1" ]]; then
     # derandomize, or the gate fails (PY-TEST-004). The check runs with the
     # caller's Python, next to pytest.
     hypothesis_args=()
-    rm -f "$OUT/hypothesis_profile.txt"
+    rm -f "$OUT/hypothesis_profile.txt" "$OUT/hypothesis_profile.stderr"
     if [[ -n "${HYPOTHESIS_PROFILE:-}" && ${#pytest_bin[@]} -gt 0 ]]; then
         hypothesis_python="$(dirname "$(command -v "${pytest_bin[0]}")")/python"
         if [[ ! -x "${hypothesis_python}" ]]; then
             hypothesis_python=python3
         fi
         "${hypothesis_python}" "${SCRIPT_DIR}/hypothesis_profile_check.py" "${HYPOTHESIS_PROFILE}" tests \
-            >"$OUT/hypothesis_profile.txt" 2>&1 || true
+            >"$OUT/hypothesis_profile.txt" 2>"$OUT/hypothesis_profile.stderr" || true
         hypothesis_args=(--hypothesis-profile="${HYPOTHESIS_PROFILE}")
     fi
     if [[ ${#pytest_bin[@]} -gt 0 ]]; then

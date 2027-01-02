@@ -264,6 +264,7 @@ def test_maintainability_high_limit(tmp_out: Path) -> None:
     assert not passed
 
 
+@pytest.mark.usefixtures('no_org_deny_list')
 def test_license_gate_dedupes_multiple_patterns_per_package(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -285,6 +286,7 @@ def test_license_gate_dedupes_multiple_patterns_per_package(
     assert 'gpl' in err and 'gpl-3.0' in err
 
 
+@pytest.mark.usefixtures('no_org_deny_list')
 def test_license_gate_invalid_sbom_json(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Malformed SPDX JSON yields a distinct exit code."""
     from scripts import license_gate
@@ -296,6 +298,7 @@ def test_license_gate_invalid_sbom_json(monkeypatch: pytest.MonkeyPatch, tmp_pat
     assert license_gate.main() == 3
 
 
+@pytest.mark.usefixtures('no_org_deny_list')
 def test_license_gate_hits(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """license_gate returns 1 when a denied license matches."""
     from scripts import license_gate
@@ -588,18 +591,18 @@ def test_high_tier_caps_kept_under_profile_overlay(tmp_path: Path) -> None:
     profile.write_text(
         '\n'.join(
             [
-                'statement_coverage: 80',
-                'branch_coverage: 80',
-                'doc_coverage: 80',
-                'max_cyclomatic_complexity: 12',
-                'avg_cyclomatic_complexity: 6',
-                'min_maintainability_index: 30',
-                'avg_maintainability_index: 50',
+                'statement_coverage: 99',
+                'branch_coverage: 99',
+                'doc_coverage: 99',
+                'max_cyclomatic_complexity: 6',
+                'avg_cyclomatic_complexity: 4',
+                'min_maintainability_index: 50',
+                'avg_maintainability_index: 70',
             ]
         ),
         encoding='utf-8',
     )
     high = resolve_thresholds('High', str(profile))
-    assert high.coverage.line_min == 80
+    assert high.coverage.line_min == 99
     assert high.mypy_any_per_kloc_lt <= 1.0
     assert high.vuln_high_max == 0

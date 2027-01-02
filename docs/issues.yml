@@ -1940,6 +1940,18 @@ milestones:
                 - docker/ci-python/package.json
             verification:
               - sh scripts/check-ci-local.sh and scripts/check-container-local.sh pass; the image structure test reads the new jscpd version
+          - id: PDO-JSCPDBUMP-001-T2
+            status: open
+            title: Find why the Dependabot npm job cannot open the jscpd pull request
+            instructions:
+              files:
+                - .github/dependabot.yml
+                - docs/ai-agent-handoff.md
+            verification:
+              - A Dependabot npm run for jscpd opens its pull request, or the failure is reported with
+                run id 53100390936
+            guardrail_refs:
+              - SC-DEP-001
 
       - id: PDO-MUTDB-001
         status: done
@@ -2166,7 +2178,7 @@ milestones:
             verification:
               - The gates mode with the input runs pip-audit on every lock, and without it does not
           - id: PDO-SCRIPTSFIT-001-T3
-            status: open
+            status: done
             title: Lint more than one folder
             instructions:
               files:
@@ -2574,3 +2586,621 @@ milestones:
             verification:
               - check_workflow_jobs passes
               - The local CI passes
+      - id: PDO-ACTIONTEST-001
+        status: open
+        title: Test a Python composite action with a shared workflow
+        overview:
+          problem: 'A composite action written in Python has unit tests, but its `action.yml` needs
+            a run on a runner. Each repository writes its own job for that: start a mock server, run
+            `uses: ./`, and check what arrived. No shared workflow does it.'
+          goal: A reusable workflow starts a mock service of the caller, runs the action in the checkout,
+            and runs a check script of the caller.
+        decision: In the context of composite actions in Python, facing a copied self-test job in
+          each repository, we decided to offer one reusable self-test, to achieve the same timeout,
+          permissions and clean-up everywhere, accepting that the inputs of the action are passed
+          as one JSON value or through a caller fixture.
+        acceptance_criteria:
+          - The workflow takes a start command, a health URL and a check command
+          - It runs the action once with success and once with an expected failure
+          - The mock service stops also after a failure
+          - 'If GitHub cannot pass free inputs to `uses: ./`, the Epic records the reason and the
+            documentation shows the job to copy'
+        guardrail_refs:
+          - CI-019
+          - PY-TEST-007
+        tasks:
+          - id: PDO-ACTIONTEST-001-T1
+            status: open
+            title: Test whether a reusable can run the action of its caller, then build it or record
+              why not
+            instructions:
+              files:
+                - .github/workflows/
+                - docs/
+            verification:
+              - A fixture action passes, and the same action with a planted error fails
+              - A masked input is not in the log
+      - id: PDO-MUTPROFILE-001
+        status: open
+        title: Let python-mutation read a profile from a private submodule
+        overview:
+          problem: The mutation workflow takes the path of a threshold profile. When that profile
+            is in a private submodule, the job cannot check it out, because its only token is for
+            the DevOps checkout. Callers keep a copy of the floor and a drift check for it.
+          goal: A caller can pass a token that is used only to check out its submodules, so the floor
+            comes from the pinned profile.
+        decision: In the context of a mutation gate whose floor is in a private profile, facing callers
+          that copy the number, we decided on an optional secret for the caller's submodules, to achieve
+          one source for the floor, accepting one more secret to pass in weekly jobs.
+        acceptance_criteria:
+          - With the secret, the job checks out submodules and reads the profile from the pinned path
+          - Without it, the job behaves as today
+          - The token is not kept in the git configuration while the mutants run
+        guardrail_refs:
+          - CI-022
+          - CI-025
+        tasks:
+          - id: PDO-MUTPROFILE-001-T1
+            status: open
+            title: Add the secret and the submodule checkout
+            instructions:
+              files:
+                - .github/workflows/python-mutation.yml
+            verification:
+              - A call with the secret reads a floor from a private submodule
+              - The token is absent from the environment and from .git/config in the mutation step
+      - id: PDO-OWNPKG-001
+        status: open
+        title: Let the license gate leave out the caller's own package by exact name
+        overview:
+          problem: SC-LIC-005 says that a repository under a copyleft licence matches its own package
+            by name. The licence gate has no input for that. When the deny list holds the licence
+            of the repository itself, for example AGPL-3.0-only, the SBOM entry of the project fails
+            the gate. The caller must then keep its own package out of the SBOM or drop an entry of
+            the org list, and SC-LIC-005 forbids the second.
+          goal: The gate accepts the exact name of the caller's own package and reports it as left
+            out. Every other package is still compared with the whole list.
+        decision: In the context of copyleft repositories that use the deny list, facing a gate that
+          rejects the project's own licence, we decided to propose an input with the exact name of
+          the own package, to achieve the full deny list for third parties, accepting one more input.
+        architecture:
+          target: ''
+          modules:
+            - '`python-quality.yml`'
+            - '`scripts/license_gate.py` (this repository has its own copy of the script)'
+        acceptance_criteria:
+          - The input takes one exact name. A pattern is refused
+          - A third-party package with the same licence still fails
+          - The job summary names the package that was left out
+          - A name that is not in the SBOM fails, so a rename cannot leave a dead exemption
+          - An empty input behaves as today
+        guardrail_refs:
+          - SC-LIC-004
+          - SC-LIC-005
+        tasks:
+        - id: PDO-OWNPKG-001-T1
+          status: open
+          title: Add an input with the exact name of the caller's own package
+          instructions:
+            files:
+            - .github/workflows/python-quality.yml
+            - scripts/license_gate.py
+          verification:
+          - A pattern is refused, and a name that is not in the SBOM fails
+          - A third-party package with the same licence still fails
+          - The job summary names the package that was left out, and an empty input behaves as today
+          guardrail_refs:
+          - SC-LIC-004
+          - SC-LIC-005
+      - id: PDO-PROFILEOUT-001
+        status: done
+        title: Read the Hypothesis profile result even when Python prints a warning
+        overview:
+          problem: '`ci_run_quality.sh` writes the standard output and the error output of `hypothesis_profile_check.py`
+            to one file. The gate reads only the first line. When a dependency prints a warning first,
+            the gate fails and shows the warning, although the profile is correct.'
+          goal: The gate reads the result of the check and nothing else.
+        decision: In the context of the Hypothesis profile gate, facing warnings that hide the result,
+          we decided to keep the error output apart from the result, to achieve a gate that fails
+          only for a wrong profile, accepting one more output file.
+        acceptance_criteria:
+          - A warning on the error output does not change the result
+          - A real failure of the check still fails the gate and shows its reason
+        guardrail_refs:
+          - PY-TEST-004
+        tasks:
+          - id: PDO-PROFILEOUT-001-T1
+            status: done
+            title: Separate the two outputs and add a test with a warning
+            instructions:
+              files:
+                - scripts/ci_run_quality.sh
+                - scripts/quality_gates/gates_hygiene.py
+                - tests/test_hygiene_script.py
+                - tests/test_gates_hygiene.py
+            verification:
+              - A test project whose import prints a warning passes with a correct profile
+              - The same project fails with a profile that is not derandomized
+      - id: PDO-WORKSPACE-001
+        status: open
+        title: Let the hygiene gates read a uv workspace
+        overview:
+          problem: '`vulture_deptry_gate` and `hypothesis_profile` read one package at the repository
+            root. In a uv workspace, deptry needs the dependencies of each member and the Hypothesis
+            profile lives in the conftest of each member, so a caller turns both gates off and writes
+            its own job.'
+          goal: Both gates check every member of a uv workspace.
+        decision: In the context of repositories with several Python packages, facing gates that see
+          only the root, we decided on an input that lists the member folders, to achieve one shared
+          gate for both layouts, accepting a longer run for each member.
+        architecture:
+          target: '- **Modules impacted:**'
+          modules:
+            - '- **source_adr:**'
+        acceptance_criteria:
+          - An empty input keeps today's behaviour
+          - A fixture workspace fails when one member has an unused dependency
+          - A fixture workspace fails when one member has tests without the profile
+        guardrail_refs:
+          - PY-QUAL-003
+          - PY-TEST-004
+        tasks:
+          - id: PDO-WORKSPACE-001-T1
+            status: open
+            title: Let the hygiene gates read a uv workspace
+            instructions:
+              files:
+                - .github/workflows/python-quality.yml
+                - scripts/hypothesis_profile_check.py
+                - scripts/ci_run_quality.sh
+            verification:
+              - An empty input keeps today's behaviour
+              - A fixture workspace fails when one member has an unused dependency
+              - A fixture workspace fails when one member has tests without the profile
+            guardrail_refs:
+              - PY-QUAL-003
+              - PY-TEST-004
+      - id: PDO-AUDIT22-001
+        status: open
+        title: Fix the verified findings of the 2026-12-27 audit
+        decision: In the context of pydevops reusable gates, facing audit findings that show gates
+          which check nothing, accept an unrecorded lower floor or miss a change, we decided to
+          fix each finding behind a test that fails first and to leave the workflow-only findings
+          to one infrastructure change, to achieve gates that fail when they should, accepting that
+          a caller who passed only by such a hole now fails.
+        overview:
+          problem: The license gate of python-quality.yml never ran, a recorded MI floor needed
+            no record, and other scripts staged, compared or reported less than they said.
+          goal: Every verified finding is fixed or has an open task.
+        acceptance_criteria:
+          - Every fixed finding has a test that failed before the change
+          - Every finding left for the infrastructure change has its own open task
+        guardrail_refs:
+          - CI-035
+          - SC-LIC-001
+          - PY-CPLX-002
+          - SC-DEP-005
+        tasks:
+          - id: PDO-AUDIT22-001-T1
+            status: done
+            title: Run the license gate and read both license fields (PDO-BUG-01)
+            instructions:
+              files:
+                - scripts/license_gate.py
+                - scripts/license_expression.py
+                - .github/workflows/python-quality.yml
+            verification:
+              - uv run pytest tests/test_license_gate_cli.py
+            guardrail_refs:
+              - SC-LIC-001
+              - CI-035
+          - id: PDO-AUDIT22-001-T2
+            status: done
+            title: Check the scaffold gitlink like the guardrails one (PDO-BUG-03)
+            instructions:
+              files:
+                - scripts/check-submodule-pins.sh
+                - tests/test_submodule_pins.py
+            verification:
+              - uv run pytest tests/test_submodule_pins.py
+            guardrail_refs:
+              - SC-DEP-004
+          - id: PDO-AUDIT22-001-T3
+            status: done
+            title: Check the tag, twine and the lock before a release (PDO-BUG-04) (workflow)
+            instructions:
+              files:
+                - .github/workflows/python-release.yml
+            verification:
+              - A tag that differs from the project version fails before the GitHub Release is published
+              - twine check --strict runs on dist/, and uv sync takes --locked
+            guardrail_refs:
+              - REL-PUB-001
+              - CI-035
+          - id: PDO-AUDIT22-001-T4
+            status: done
+            title: Refuse a recorded floor that no deviation records (PDO-BUG-05)
+            instructions:
+              files:
+                - scripts/deviation_records.py
+                - scripts/scripts_floors.py
+                - scripts/python_scripts_gates.sh
+            verification:
+              - uv run pytest tests/test_recorded_floor_deviation.py
+            guardrail_refs:
+              - PY-CPLX-002
+              - CI-067
+          - id: PDO-AUDIT22-001-T5
+            status: done
+            title: Stage flat scripts at their own paths for mutmut (PDO-BUG-06)
+            instructions:
+              files:
+                - scripts/python_scripts_mutation.sh
+            verification:
+              - uv run pytest tests/test_scripts_mutation_staging.py
+            guardrail_refs:
+              - PY-TEST-005
+          - id: PDO-AUDIT22-001-T6
+            status: done
+            title: Compare whole profiles, refuse boolean counts and break the radon import cycle
+              (PDO-BUG-07)
+            instructions:
+              files:
+                - scripts/check-threshold-drift.sh
+                - scripts/mutmut_score_gate.py
+                - scripts/floats.py
+            verification:
+              - uv run pytest tests/test_threshold_drift_script.py tests/test_audit_small_fixes.py
+              - bash scripts/check-threshold-drift.sh
+            guardrail_refs:
+              - CI-035
+          - id: PDO-AUDIT22-001-T7
+            status: open
+            title: Update the quality comment of a pull request in place (PDO-BUG-08)
+            instructions:
+              files:
+                - scripts/pr_comment_markdown.py
+                - .github/workflows/python-quality.yml
+            verification:
+              - uv run pytest tests/test_pr_comment_marker.py
+              - A second run on one pull request updates the same comment
+            guardrail_refs:
+              - CI-008
+          - id: PDO-AUDIT22-001-T8
+            status: done
+            title: Delete the vendored suppression checker copies that nothing runs (PDO-DES-02)
+            instructions:
+              files:
+                - scripts/vendored_modules.txt
+                - pyproject.toml
+                - .github/workflows/devops-ci.yml
+            verification:
+              - uv run pytest tests/test_no_dead_vendored_copies.py
+            guardrail_refs:
+              - CI-034
+          - id: PDO-AUDIT22-001-T9
+            status: done
+            title: Meet the Dependabot registry and cooldown checks
+            instructions:
+              files:
+                - .github/dependabot.yml
+            verification:
+              - python3 .github/scaffold/scripts/check-dependabot-from.py . passes
+              - python3 .github/scaffold/scripts/dependabot_registries.py . passes
+            guardrail_refs:
+              - SC-DEP-005
+              - SC-DEP-006
+          - id: PDO-AUDIT22-001-T10
+            status: open
+            title: Set the package version and the README example pins at release (PDO-BUG-08) (workflow)
+            instructions:
+              files:
+                - pyproject.toml
+                - README.md
+                - examples/
+            verification:
+              - The project version and every example pin name the release that ships them
+            guardrail_refs:
+              - REL-VER-001
+          - id: PDO-AUDIT22-001-T11
+            status: done
+            title: Leave dependency, build and generated trees out of jscpd and the other static
+              tools (PDO-BUG-02) (workflow)
+            instructions:
+              files:
+                - scripts/ci_run_quality.sh
+            verification:
+              - Duplicate code under .venv/ with no .gitignore adds no source to jscpd-report.json
+              - docs/guardrails is left out of the static tools
+            guardrail_refs:
+              - PY-QUAL-003
+          - id: PDO-AUDIT22-001-T12
+            status: done
+            title: Run job containers without root and bound the Gitleaks download (PDO-SEC-01)
+              (workflow)
+            instructions:
+              files:
+                - .github/workflows/python-quality.yml
+                - .github/actions/qa-secrets-sast/action.yml
+            verification:
+              - The only job container that runs as root is the test job of a caller that sets
+                test_compose_file, and the workflow says why
+              - The fallback download fails on an HTTP error and has a retry and a time limit
+            guardrail_refs:
+              - CI-025
+              - CI-003
+          - id: PDO-AUDIT22-001-T13
+            status: done
+            title: Run the ruff checks in one quality job only (PDO-DES-01) (workflow)
+            instructions:
+              files:
+                - .github/actions/qa-app-install-and-ruff/action.yml
+                - .github/workflows/python-quality.yml
+            verification:
+              - One job of python-quality.yml runs ruff check and ruff format --check
+            guardrail_refs:
+              - PY-QUAL-001
+          - id: PDO-AUDIT22-001-T14
+            status: rejected
+            title: Use the commondevops license gate (PDO-DES-01)
+            resolution: >-
+              Checked against commondevops v6.36.1. Its license_gate.py has no allow-list check,
+              which license_allow_list of python-quality.yml needs, and no deviation record check
+              for a deny list that drops an org entry (T16). The local gate stays, and T21 gives
+              both gates one matching rule.
+            instructions:
+              files:
+                - .github/workflows/python-quality.yml
+                - scripts/license_gate.py
+            verification:
+              - python-quality.yml runs the gate of commondevops v6.36.0 or later, and scripts/license_gate.py
+                is gone
+              - The allow list of a caller is still enforced
+            guardrail_refs:
+              - SC-LIC-001
+              - CI-034
+          - id: PDO-AUDIT22-001-T15
+            status: done
+            title: Keep one Last updated line in the handoff and cite the current methodology (PDO-IMP-01)
+            instructions:
+              files:
+                - docs/ai-agent-handoff.md
+                - docs/guardrail-deviations.yml
+            verification:
+              - One Last updated line in docs/ai-agent-handoff.md; .github/workflows/guardrails-report.yml
+                exists
+            guardrail_refs:
+              - REL-PUB-007
+          - id: PDO-AUDIT22-001-T16
+            status: done
+            title: A license deny list that drops an org entry needs a deviation record
+            instructions:
+              files:
+                - scripts/license_gate.py
+                - scripts/deviation_records.py
+                - tests/test_license_deny_record.py
+            verification:
+              - uv run pytest tests/test_license_deny_record.py
+            guardrail_refs:
+              - SC-LIC-001
+              - CI-067
+          - id: PDO-AUDIT22-001-T17
+            status: done
+            title: Read the type, Any-density and high-vulnerability caps from the pinned profile
+            instructions:
+              files:
+                - scripts/org_thresholds.py
+                - scripts/quality_gates/caps.py
+                - scripts/quality_gates/config.py
+                - tests/test_profile_caps.py
+            verification:
+              - uv run pytest tests/test_profile_caps.py
+            guardrail_refs:
+              - CI-022
+              - GR-SHAREDFLOOR-001
+          - id: PDO-AUDIT22-001-T18
+            status: done
+            title: Name the scan reports as the findings upload reads them
+            instructions:
+              files:
+                - scripts/ci_run_quality.sh
+                - .github/actions/qa-secrets-sast/action.yml
+                - .github/workflows/python-scripts.yml
+            verification:
+              - uv run pytest tests/test_scan_report_names.py
+            guardrail_refs:
+              - SC-SBOM-001
+              - CI-071
+          - id: PDO-AUDIT22-001-T19
+            status: done
+            title: Run deptry per uv workspace member and sync every member for mutation (PDO-DES-01)
+            instructions:
+              files:
+                - scripts/workspace_deptry.py
+                - scripts/ci_run_quality.sh
+                - .github/workflows/python-mutation.yml
+                - docs/workflows.md
+            verification:
+              - uv run pytest tests/test_workspace_deptry.py tests/test_workflow_duplicates.py
+            guardrail_refs:
+              - PY-QUAL-003
+          - id: PDO-AUDIT22-001-T20
+            status: done
+            title: A floor looser than the org profile needs a deviation record
+            instructions:
+              files:
+                - scripts/deviation_records.py
+                - scripts/quality_gates/config.py
+                - scripts/scripts_floors.py
+                - tests/test_floor_records.py
+            verification:
+              - uv run pytest tests/test_floor_records.py
+            guardrail_refs:
+              - PY-TEST-002
+              - PY-CPLX-001
+              - CI-067
+          - id: PDO-AUDIT22-001-T21
+            status: done
+            title: Leave the own package out and keep the commondevops matching rule (PDO-DES-01)
+            instructions:
+              files:
+                - scripts/license_gate.py
+                - scripts/license_own_package.py
+                - .github/workflows/python-quality.yml
+                - tests/test_license_parity.py
+            verification:
+              - uv run pytest tests/test_license_parity.py
+            guardrail_refs:
+              - SC-LIC-004
+              - SC-LIC-005
+      - id: PDO-NJORD-001
+        status: open
+        title: Prepare the move to NjordLabs
+        decision: In the context of moving the shared workflow repositories to the NjordLabs organisation
+          under Apache-2.0, facing callers that must keep working before and after the move, we
+          decided to ship the licence, the runner input and owner-free guards now, and to keep the
+          owner rewrite on a local branch until the transfer, to achieve a move that changes no
+          caller result, accepting one more release after the transfer.
+        overview:
+          problem: The repository is MIT, its reusable jobs fix the runner label, and its self-repository
+            guards name the old owner.
+          goal: The licence is Apache-2.0 with a NOTICE, every reusable Linux job takes runs_on,
+            and no guard depends on the owner name.
+        acceptance_criteria:
+          - LICENSE is the verbatim Apache License 2.0 and NOTICE names the holder
+          - Every reusable Linux job reads runs_on with the default ubuntu-24.04
+          - A self-repository guard passes under either owner
+        guardrail_refs:
+          - SC-LIC-003
+          - CI-018
+          - CI-034
+        tasks:
+          - id: PDO-NJORD-001-T1
+            status: done
+            title: Move the licence to Apache-2.0
+            instructions:
+              files:
+                - LICENSE
+                - NOTICE
+                - README.md
+                - pyproject.toml
+            verification:
+              - cmp LICENSE /usr/share/common-licenses/Apache-2.0
+            guardrail_refs:
+              - SC-LIC-003
+          - id: PDO-NJORD-001-T2
+            status: done
+            title: Add runs_on to every reusable Linux job (workflow)
+            instructions:
+              files:
+                - .github/workflows/
+            verification:
+              - No reusable Linux job has a literal runs-on label
+            guardrail_refs:
+              - CI-018
+          - id: PDO-NJORD-001-T3
+            status: done
+            title: Make the self-repository guards free of the owner name (workflow)
+            instructions:
+              files:
+                - .github/workflows/
+            verification:
+              - No reusable compares the repository with a literal owner/name
+            guardrail_refs:
+              - CI-034
+          - id: PDO-NJORD-001-T4
+            status: open
+            title: Rewrite the owner on the move branch and merge it after the transfer
+            description: >-
+              The local branch feature-njordlabs-move changes pirlruc/<ops repo>,
+              pirlruc/forseti-report-action and ghcr.io/pirlruc to the NjordLabs
+              names and keeps pirlruc/guardrails, github-scaffold and methodologies.
+              It is pushed only after the owner transfers the repositories, and its
+              pins take the SHAs that commondevops and containerdevops have then.
+            instructions:
+              files:
+                - .github/workflows/
+                - README.md
+            verification:
+              - A case-insensitive search for pirlruc finds only the three documentation repositories
+              - The local CI passes on the branch
+            guardrail_refs:
+              - CI-018
+      - id: PDO-PIN-019
+        status: open
+        title: Pin commondevops v6.36.1 and upload the scan reports
+        overview:
+          problem: The pin is v6.33.0, no scan report reaches the findings server, and an unused
+            composite downloads two scanners without a failure check or a timeout.
+          goal: Every commondevops pin is v6.36.1, this repository sends its reports, and the
+            composite is gone.
+        decision: >-
+          In the context of the pydevops self-CI, facing new caller requirements of commondevops
+          v6.36, we decided to move all pins at once, upload the reports with common-scan-upload
+          and delete the unused composite, to achieve one pin and checked downloads only,
+          accepting that the upload stays off until DEFECTDOJO_URL is set.
+        acceptance_criteria:
+          - All commondevops pins are v6.36.1 and local CI passes
+          - A run on main uploads the reports once DEFECTDOJO_URL is set
+        guardrail_refs:
+          - CI-034
+          - CI-071
+          - SC-DEP-004
+        tasks:
+          - id: PDO-PIN-019-T1
+            status: done
+            title: Move the pins and image digests and meet the caller requirements
+            instructions:
+              files:
+                - .github/workflows/
+            verification:
+              - sh scripts/check-ci-local.sh
+            guardrail_refs:
+              - CI-034
+          - id: PDO-PIN-019-T2
+            status: done
+            title: Call common-scan-upload from devops-ci and devops-scheduled
+            instructions:
+              files:
+                - .github/workflows/devops-ci.yml
+                - .github/workflows/devops-scheduled.yml
+            verification:
+              - uv run pytest tests/test_scan_upload.py
+            guardrail_refs:
+              - CI-071
+          - id: PDO-PIN-019-T3
+            status: done
+            title: Delete the unused qa-install-toolchain composite
+            instructions:
+              files:
+                - .github/actions/
+                - .github/dependencies/
+            verification:
+              - python3 -m scripts.github_actions_pins --check
+            guardrail_refs:
+              - CI-039
+          - id: PDO-PIN-019-T5
+            status: done
+            title: Move the containerdevops pin to 6.28.0 and guard Docker Hub
+            instructions:
+              files:
+                - .github/workflows/ci-python-image.yml
+                - .github/workflows/hub-description.yml
+                - .github/workflows/devops-scheduled.yml
+            verification:
+              - uv run pytest tests/test_dockerhub_guard.py
+            guardrail_refs:
+              - CI-034
+              - REL-PUB-002
+          - id: PDO-PIN-019-T4
+            status: open
+            title: Set DEFECTDOJO_URL and check the first upload on main
+            description: Set the repository variable DEFECTDOJO_URL and, behind Cloudflare Access,
+              the secrets CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET.
+            instructions:
+              files:
+                - .github/workflows/devops-ci.yml
+            verification:
+              - The upload-scans job of a main run logs an uploaded line for each report
+            guardrail_refs:
+              - CI-071

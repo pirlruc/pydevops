@@ -74,4 +74,4 @@ The registry also stores BuildKit provenance (`mode=max`) and an SBOM.
 
 ## License
 
-MIT. Source: <https://github.com/pirlruc/pydevops>
+Apache License 2.0, with its LICENSE and NOTICE in the source. Source: <https://github.com/pirlruc/pydevops>

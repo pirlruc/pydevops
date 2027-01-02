@@ -8,3 +8,4 @@ security_rescan_interval_days: 30      # CI-029 — scheduled re-analysis of tim
 ci_token_max_lifetime_days: 90            # CI-038 — maximum lifetime of a PAT that OIDC cannot replace
 actions_artifact_retention_days: 1        # CI-041 — non-image Actions artifacts
 docker_build_record_retention_days: 1    # CI-041 — BuildKit *.dockerbuild records
+eol_warn_days: 90                        # CI-082 — days before a runtime end of life that open an issue

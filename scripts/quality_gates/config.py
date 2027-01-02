@@ -1,6 +1,7 @@
 """Threshold definitions and High-tier required artifact list.
 
-High-tier coverage / complexity / MI / docstring floors are loaded from
+High-tier coverage / complexity / MI / docstring floors, and the type,
+Any-density and high-vulnerability caps, are loaded from
 ``docs/guardrails/python/profile.thresholds.yml`` (or the vendored
 ``scripts/python.profile.thresholds.yml``). Missing required keys fail closed
 (CI-022). Low and Medium remain relative offsets below High.
@@ -14,6 +15,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from scripts.org_thresholds import load_python_floors, require_python_floors
+from scripts.quality_gates.caps import caller_caps, require_recorded
 
 
 @dataclass(frozen=True)
@@ -204,12 +206,8 @@ def load_org_python_floors() -> dict[str, float]:
 def _build_strictness() -> dict[str, Thresholds]:
     """Build the Low, Medium, and High tiers.
 
-    The org Python profile sets coverage, complexity, maintainability, and
-    docstring floors, and ``apply_consumer_floors`` reads them from the caller,
-    so a recorded deviation there still applies. The profile has no key for
-    Any density or for high vulnerabilities, so the tier stays the source of
-    ``mypy_any_per_kloc_lt`` and ``vuln_high_max`` (PDO-CAP-001). They move to
-    the caller profile once the org profile defines them.
+    The org Python profile sets the High tier, and ``apply_consumer_floors``
+    reads the same keys from the caller.
     """
     org = load_org_python_floors()
     high = _tier(
@@ -225,13 +223,10 @@ def _build_strictness() -> dict[str, Thresholds]:
             issues_per_kloc_slocs_max=5.0,
             docstring_coverage_min=org['doc_coverage'],
             docstring_issues_per_kloc_cloc_max=2.0,
-            mypy_type_coverage_min=95.0,
-            # mypy's Imprecise column counts omitted generics (PEP 695 type
-            # variables). A generic module is about 20% imprecise while the
-            # any-exprs gate stays at zero Anys. Any budget stays on any-exprs.
-            mypy_imprecision_lt_pct=25.0,
-            mypy_any_per_kloc_lt=1.0,
-            vuln_high_max=0,
+            mypy_type_coverage_min=org['type_coverage_min'],
+            mypy_imprecision_lt_pct=org['imprecision_lt_percent'],
+            mypy_any_per_kloc_lt=org['any_exprs_per_kloc_lt'],
+            vuln_high_max=org['vuln_high_max'],
             vuln_medium_max=5,
             bandit_findings_max=0,
         )
@@ -284,14 +279,34 @@ def _build_strictness() -> dict[str, Thresholds]:
 STRICTNESS: dict[str, Thresholds] = _build_strictness()
 
 
-def apply_consumer_floors(base: Thresholds, path: Path) -> Thresholds:
-    """Replace coverage, complexity, MI, and docstring floors from a consumer file.
-
-    A present file with a missing required key fails closed (CI-022).
-    """
-    floors = require_python_floors(path)
+def _with_caps(base: Thresholds, caps: dict[str, float]) -> Thresholds:
+    """Return ``base`` with the caps that the caller profile sets."""
+    types = base.types
     return replace(
         base,
+        types=_Types(
+            caps.get('type_coverage_min', types.coverage_min),
+            caps.get('imprecision_lt_percent', types.imprecision_lt_pct),
+            caps.get('any_exprs_per_kloc_lt', types.any_per_kloc_lt),
+        ),
+        security=replace(
+            base.security,
+            vuln_high_max=int(caps.get('vuln_high_max', base.security.vuln_high_max)),
+        ),
+    )
+
+
+def apply_consumer_floors(base: Thresholds, path: Path) -> Thresholds:
+    """Replace the floors and caps that a consumer file sets.
+
+    A present file with a missing required key fails closed (CI-022), and so does
+    a floor or cap looser than the org one without a deviation record.
+    """
+    floors = require_python_floors(path)
+    require_recorded(floors, load_org_python_floors())
+    capped = _with_caps(base, caller_caps(path, load_org_python_floors()))
+    return replace(
+        capped,
         coverage=replace(
             base.coverage,
             line_min=floors['statement_coverage'],

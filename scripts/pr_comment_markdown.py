@@ -5,14 +5,23 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 from scripts.mdutil import sanitize_markdown_table_cell
 from scripts.quality_gates.jsonutil import gates_rows_and_passed
 
 
+def _print_marker() -> None:
+    """Print the hidden line by which the workflow finds and updates its comment."""
+    key = os.environ.get('QUALITY_COMMENT_KEY', '')
+    if key:
+        print(f'<!-- pydevops-quality {re.sub(r"[^A-Za-z0-9._/-]+|-{2,}", "_", key)} -->')
+
+
 def main() -> int:
     """Print Markdown for a GitHub PR comment; stdout only."""
+    _print_marker()
     out = Path(os.environ.get('QUALITY_OUTPUT_DIR', 'quality-output'))
     p = out / 'gates.json'
     if not p.is_file():

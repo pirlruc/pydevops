@@ -25,7 +25,6 @@ jobs:
       strictness_level: Medium
       docstring_format: Google
       enable_dast: false
-      license_deny_list: '[]'
       working_directory: .
       python_version: '3.13'
       python_versions: '["3.13"]'

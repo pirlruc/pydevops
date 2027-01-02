@@ -9,11 +9,16 @@
 # PY-CPLX-002). A local check runs the same file (CI-008).
 # mode: scheduled is for a schedule or workflow_dispatch, never a pull request:
 # pip-audit on every lock (PY-SEC-004, CI-029) and the mutation score in
-# scripts/python_scripts_mutation.sh (PY-TEST-005).
+# scripts/python_scripts_mutation.sh (PY-TEST-005). The audit input adds the
+# pip-audit run to mode: gates.
 name: Python Scripts (Reusable)
 on:
   workflow_call:
     inputs:
+      runs_on:
+        description: JSON value for runs-on. Default is the hosted ubuntu-24.04 label.
+        type: string
+        default: '"ubuntu-24.04"'
       mode:
         description: >-
           gates for a pull request, or scheduled for pip-audit and the mutation
@@ -28,13 +33,13 @@ on:
         default: 60
       devops_repository:
         description: >-
-          DevOps owner/name. Required for callers other than pirlruc/pydevops.
+          DevOps owner/name. Required unless the caller is this repository.
           Must match the uses pin (CI-034).
         type: string
         default: ''
       devops_ref:
         description: >-
-          DevOps git ref. Required for callers other than pirlruc/pydevops.
+          DevOps git ref. Required unless the caller is this repository.
           Must match the uses pin (CI-034). Prefer a commit SHA.
         type: string
         default: ''
@@ -46,6 +51,18 @@ on:
         description: Folder of the scripts and their tests, relative to working_directory
         type: string
         default: scripts
+      lint_folders:
+        description: >-
+          More folders for ruff and the format check, one per line, relative to
+          working_directory. A folder that does not exist fails.
+        type: string
+        default: ''
+      audit:
+        description: >-
+          Also run pip-audit on every lock in mode gates. Mode scheduled always
+          runs it. pip-audit has to be in the locks.
+        type: boolean
+        default: false
       exclude:
         description: >-
           Vendored module paths, one per line, left out of the docstring and
@@ -67,8 +84,10 @@ on:
         default: docs/guardrails/python/profile.thresholds.yml
       recorded_mi:
         description: >-
-          PATH=VALUE lines: a lower MI floor for one module that the caller's
-          docs/guardrail-deviations.yml records
+          PATH=VALUE lines: a lower MI floor for one module. A value below the
+          profile fails unless the repository's docs/guardrail-deviations.yml has
+          an approved, unexpired entry with key min_maintainability_index and a
+          repo_value at or below it.
         type: string
         default: ''
       mutation_exclude:
@@ -80,7 +99,8 @@ on:
       also_copy:
         description: >-
           Scheduled mode: paths, one per line, that the tests read, copied next to
-          the staged code
+          the staged code. A file or a folder, at any depth, relative to
+          working_directory; an absolute path, ".." or a double quote fails.
         type: string
         default: ''
       python_version:
@@ -95,6 +115,11 @@ on:
       checkout_token:
         description: Token for a private DevOps checkout. github.token otherwise.
         required: false
+      guardrails_token:
+        description: >-
+          Read token for the private submodule that holds the profile. Only that
+          submodule is checked out, and a failure fails the job (CI-022).
+        required: false
 
 concurrency:
   group: >-
@@ -107,7 +132,7 @@ permissions: {}
 jobs:
   gates:
     name: Python scripts (${{ inputs.mode }})
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs_on || '"ubuntu-24.04"') }}
     timeout-minutes: ${{ inputs.mode == 'scheduled' && inputs.timeout_minutes || 20 }}
     permissions:
       contents: read
@@ -129,13 +154,17 @@ jobs:
         env:
           INPUT_DEVOPS_REPO: ${{ inputs.devops_repository }}
           INPUT_DEVOPS_REF: ${{ inputs.devops_ref }}
+          JOB: ${{ toJSON(job) }}
         run: |
           set -euo pipefail
           repo="${INPUT_DEVOPS_REPO:-}"
           ref="${INPUT_DEVOPS_REF:-}"
           # github.workflow_ref is the caller workflow, not this file (CI-034).
           if [ -z "${repo}" ] || [ -z "${ref}" ]; then
-            if [ "${GITHUB_REPOSITORY}" = "pirlruc/pydevops" ]; then
+            # The repository that holds this file, whoever owns it. github.*
+            # names the caller; the job context names the workflow.
+            self="$(jq -r '.workflow_repository // ""' <<< "${JOB}")"
+            if [ "${GITHUB_REPOSITORY}" = "${self}" ]; then
               repo="${repo:-${GITHUB_REPOSITORY}}"
               ref="${ref:-${GITHUB_SHA}}"
             else
@@ -176,6 +205,13 @@ jobs:
             .github/dependencies
             scripts
           persist-credentials: false
+      # Does nothing without the token. No later step sees it (CI-025).
+      - name: Check out the profile submodule
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          GUARDRAILS_TOKEN: ${{ secrets.guardrails_token }}
+          PROFILE: ${{ inputs.profile }}
+        run: bash "${GITHUB_WORKSPACE}/.devops/scripts/checkout_profile_submodule.sh"
       - name: Read the pinned uv version
         id: uv_version
         run: bash .devops/.github/dependencies/emit-uv-version.sh
@@ -210,16 +246,19 @@ jobs:
         working-directory: ${{ inputs.working_directory }}
         env:
           SCRIPTS: ${{ inputs.scripts }}
+          LINT_FOLDERS: ${{ inputs.lint_folders }}
           EXCLUDE: ${{ inputs.exclude }}
           PROFILE: ${{ inputs.profile }}
           RECORDED_MI: ${{ inputs.recorded_mi }}
+          BANDIT_REPORT: ${{ runner.temp }}/scan-reports/bandit.json
         run: DEVOPS="${GITHUB_WORKSPACE}/.devops" bash "${GITHUB_WORKSPACE}/.devops/scripts/python_scripts_gates.sh"
       # An advisory can appear without a code change (CI-029).
       - name: Audit every lock
-        if: inputs.mode == 'scheduled'
+        if: inputs.mode == 'scheduled' || inputs.audit
         working-directory: ${{ inputs.working_directory }}
         env:
           LOCKS: ${{ inputs.locks }}
+          REPORTS: ${{ runner.temp }}/scan-reports
         run: |
           set -euo pipefail
           if ! command -v pip-audit >/dev/null; then
@@ -227,10 +266,20 @@ jobs:
             exit 1
           fi
           status=0
+          count=0
           while IFS= read -r lock; do
             if [ -n "${lock}" ]; then
               echo "==> pip-audit ${lock}"
-              pip-audit --disable-pip --require-hashes --requirement "${lock}" || status=1
+              # One folder per lock: the findings upload knows the file by name.
+              count=$((count + 1))
+              report="${REPORTS}/lock-${count}/pip-audit.json"
+              mkdir -p "$(dirname "${report}")"
+              pip-audit --disable-pip --require-hashes --requirement "${lock}" \
+                --format json --output "${report}" || status=1
+              if [ -f "${report}" ]; then
+                jq -r '.dependencies[]? | select((.vulns // []) | length > 0)
+                  | "\(.name) \(.version): \([.vulns[].id] | join(", "))"' "${report}"
+              fi
             fi
           done < <(printf '%s\n' "${LOCKS}" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
           exit "${status}"
@@ -269,3 +318,20 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
           path: ${{ runner.temp }}/mutmut-cicd-stats.json
+      # Artifact names are one per call: the mode, the folder and the suffix.
+      - name: Name the scan reports
+        if: always()
+        id: reports
+        env:
+          KEY: ${{ inputs.mode }}-${{ inputs.working_directory }}-${{ inputs.concurrency_suffix }}
+        run: |
+          clean="$(printf '%s' "${KEY}" | tr -c 'A-Za-z0-9._-' '-')"
+          echo "artifact=python-scripts-reports-${clean}" >>"${GITHUB_OUTPUT}"
+      - name: Upload the scan reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.reports.outputs.artifact }}
+          retention-days: 1
+          if-no-files-found: ignore
+          path: ${{ runner.temp }}/scan-reports

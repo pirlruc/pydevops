@@ -8,6 +8,9 @@ from pathlib import Path
 import pytest
 
 
+pytestmark = pytest.mark.usefixtures('no_org_deny_list')
+
+
 def test_license_gate_missing_sbom_fails_closed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -56,14 +59,14 @@ def test_parse_deny_list_skips_non_strings_no_none_pattern() -> None:
 
 
 def test_license_gate_packages_not_list(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Non-list packages key is treated as empty."""
+    """A non-list packages key checked nothing, so it fails (CI-035)."""
     from scripts import license_gate
 
     sbom = tmp_path / 's.json'
     sbom.write_text(json.dumps({'packages': {}}), encoding='utf-8')
     monkeypatch.setenv('SPDX_SBOM_PATH', str(sbom))
     monkeypatch.setenv('LICENSE_DENY_LIST', '[]')
-    assert license_gate.main() == 0
+    assert license_gate.main() == 3
 
 
 def test_license_gate_skips_non_dict_package_entries(

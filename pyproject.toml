@@ -54,15 +54,15 @@ authors = [{name = "pirlruc"}]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
+    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.13",
     "Typing :: Typed",
 ]
 description = "Scripts and tooling for Quality-as-a-Service reusable workflows"
 keywords = ["devops", "github-actions", "quality-gates", "python", "ci"]
-license = {text = "MIT"}
-license-files = ["LICENSE"]
+license = {text = "Apache-2.0"}
+license-files = ["LICENSE", "NOTICE"]
 readme = "README.md"
 
 [project.urls]
@@ -76,14 +76,6 @@ omit = [
     "tests/*",
     "scripts/lint-doc-links.py",
     "scripts/validate-yaml.py",
-    # Vendored by the scaffold sync and tested in commondevops.
-    "scripts/check_suppressions.py",
-    "scripts/suppression_diff.py",
-    "scripts/suppression_gates.py",
-    "scripts/suppression_markers.py",
-    "scripts/suppression_parse.py",
-    "scripts/suppression_patterns.py",
-    "scripts/suppression_rules.py",
 ]
 source = ["scripts", "src/devops_quality"]
 
@@ -99,7 +91,7 @@ verbose = 1
 
 [tool.mypy]
 files = ["scripts", "src/devops_quality", "tests"]
-exclude = "(lint-doc-links|validate-yaml|check_suppressions|suppression_[a-z]+)\\.py$"
+exclude = "(lint-doc-links|validate-yaml)\\.py$"
 mypy_path = "src"
 python_version = "3.13"
 strict = true
@@ -152,13 +144,6 @@ source_paths = ["scripts"]
 do_not_mutate = [
   "scripts/lint-doc-links.py",
   "scripts/validate-yaml.py",
-  "scripts/check_suppressions.py",
-  "scripts/suppression_diff.py",
-  "scripts/suppression_gates.py",
-  "scripts/suppression_markers.py",
-  "scripts/suppression_parse.py",
-  "scripts/suppression_patterns.py",
-  "scripts/suppression_rules.py",
 ]
 pytest_add_cli_args = ["-c", "mutmut_pytest.ini", "-p", "no:cov"]
 # Tests read the composite actions under .github.

@@ -1,9 +1,23 @@
 #!/usr/bin/env python3
 """Fail if SPDX SBOM violates SC-LIC-001 deny-list or allow-list policy.
 
-Deny list is a case-insensitive substring match (legacy). Allow list, when
-non-empty, requires each asserted SPDX license to match at least one allow
-pattern. Empty allow + empty deny means the gate runs but denies nothing.
+Deny and allow entries match whole SPDX ids, or the start of an id before a
+suffix (see ``license_expression``). The allow list, when non-empty, must cover
+each asserted license. Empty allow + empty deny means the gate runs but denies
+nothing. An SBOM that is missing or has no package list fails (CI-035).
+
+A caller deny list can add entries. It must cover every entry of the org
+``license_deny_list``, or a deviation with that ``key`` records the shorter list
+as ``repo_value`` (``GUARDRAIL_DEVIATIONS`` names the file).
+
+``LICENSE_OWN_PACKAGE`` names the caller's own package, which both lists leave
+out. A name that is not in the SBOM fails.
+
+The deny matching and the own package follow ``license_gate.py`` of commondevops.
+This gate stays here for the allow list and the deviation record, which that one
+does not have (``tests/test_license_parity.py``).
+
+Run from the DevOps checkout: ``python -m scripts.license_gate``.
 """
 
 from __future__ import annotations
@@ -14,6 +28,12 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
+
+from scripts.deviation_records import caller_deviations, list_items, recorded_values
+from scripts.license_expression import allowed, denied, names
+from scripts.license_own_package import is_exact_name, without_own_package
+
+_UNKNOWN = ('NOASSERTION', 'NONE')
 
 
 def _parse_string_list(raw: str, env_name: str) -> list[str]:
@@ -38,7 +58,7 @@ def _parse_deny_list(raw: str) -> list[str]:
 
 
 def _parse_yaml_bracket_list(text: str, key: str) -> list[str] | None:
-    """Parse ``key: []`` or ``key: ["MIT"]`` from a thresholds YAML file."""
+    """Parse ``key: []`` or ``key: ["MIT"]``; None when the key is absent or unreadable."""
     match = re.search(
         rf'^{re.escape(key)}:\s*(\[[^\]]*\])\s*(?:#.*)?$',
         text,
@@ -49,7 +69,7 @@ def _parse_yaml_bracket_list(text: str, key: str) -> list[str] | None:
     try:
         return _parse_string_list(match.group(1), key)
     except (json.JSONDecodeError, ValueError):
-        return []
+        return None
 
 
 def load_allow_list_from_thresholds(path: Path) -> list[str]:
@@ -60,43 +80,42 @@ def load_allow_list_from_thresholds(path: Path) -> list[str]:
     return parsed or []
 
 
-def _declared_license(pkg: Any) -> str | None:
-    """Return the package license expression, or None when absent or NOASSERTION."""
+def _declared_licenses(pkg: Any) -> list[str]:
+    """Return the known license fields of a package.
+
+    Syft puts NOASSERTION in ``licenseConcluded`` and the license in
+    ``licenseDeclared``, so each field is read on its own.
+    """
     if not isinstance(pkg, dict):
-        return None
-    lic = pkg.get('licenseConcluded') or pkg.get('licenseDeclared') or ''
-    if not lic or lic == 'NOASSERTION':
-        return None
-    return str(lic)
+        return []
+    fields = (pkg.get(key) for key in ('licenseConcluded', 'licenseDeclared'))
+    return list(dict.fromkeys(str(value) for value in fields if value and value not in _UNKNOWN))
 
 
-def _deny_hit(pkg: dict[str, Any], lic: str, deny_l: list[str]) -> str | None:
-    """Describe a package whose license matches a deny pattern, else None."""
-    matched = [d for d in deny_l if d and d in lic.lower()]
-    if not matched:
+def _deny_hit(pkg: Any, deny_l: list[str]) -> str | None:
+    """Describe a package with a license that the deny list names, else None."""
+    known = _declared_licenses(pkg)
+    found = {entry for value in known for entry in denied(value, deny_l)}
+    if not found:
         return None
-    pat = ', '.join(f"'{m}'" for m in matched)
-    return f'{pkg.get("name", "?")}: {lic} (matched deny pattern(s) {pat})'
+    pat = ', '.join(f"'{m}'" for m in deny_l if m in found)
+    return f'{pkg.get("name", "?")}: {" / ".join(known)} (matched deny pattern(s) {pat})'
 
 
 def _find_license_hits(packages: list[Any], deny_l: list[str]) -> list[str]:
     """Collect human-readable hit strings for packages matching any deny pattern."""
-    hits: list[str] = []
-    for pkg in packages:
-        lic = _declared_license(pkg)
-        hit = _deny_hit(pkg, lic, deny_l) if lic else None
-        if hit:
-            hits.append(hit)
-    return hits
+    return [hit for pkg in packages if (hit := _deny_hit(pkg, deny_l)) is not None]
 
 
 def _find_allow_misses(packages: list[Any], allow_l: list[str]) -> list[str]:
-    """Collect packages whose license matches no allow-list pattern."""
+    """Collect packages with a license that the allow list does not cover."""
     misses: list[str] = []
     for pkg in packages:
-        lic = _declared_license(pkg)
-        if lic and not any(a and a in lic.lower() for a in allow_l):
-            misses.append(f'{pkg.get("name", "?")}: {lic} (not on license_allow_list)')
+        known = _declared_licenses(pkg)
+        if not all(allowed(value, allow_l) for value in known):
+            misses.append(
+                f'{pkg.get("name", "?")}: {" / ".join(known)} (not on license_allow_list)'
+            )
     return misses
 
 
@@ -116,13 +135,50 @@ class LicensePolicyError(ValueError):
         self.code = code
 
 
+def _org_deny_list() -> list[str]:
+    """Return the org deny list of the vendored profile, failing closed (CI-022)."""
+    path = _thresholds_path()
+    text = path.read_text(encoding='utf-8') if path.is_file() else ''
+    org = _parse_yaml_bracket_list(text, 'license_deny_list')
+    if org is None:
+        raise LicensePolicyError(f'CI-022: no readable license_deny_list in {path}')
+    return org
+
+
+def _covers(deny_l: list[str], entries: list[str]) -> bool:
+    """Whether each of ``entries`` is named by an entry of ``deny_l``."""
+    return all(any(names(entry, wanted) for entry in deny_l) for wanted in entries)
+
+
+def _require_org_entries(deny_l: list[str]) -> None:
+    """Fail when the list drops an org entry that no deviation records.
+
+    A record holds when the list still covers everything in its ``repo_value``.
+    """
+    dropped = [entry for entry in _org_deny_list() if not _covers(deny_l, [entry])]
+    if not dropped:
+        return
+    records = recorded_values(caller_deviations(), 'license_deny_list')
+    if any(_covers(deny_l, list_items(value)) for value in records):
+        return
+    raise LicensePolicyError(
+        f'SC-LIC-001: license_deny_list drops the org entries {", ".join(dropped)}, and no '
+        'approved, unexpired entry of docs/guardrail-deviations.yml with key '
+        'license_deny_list records this list',
+        code=1,
+    )
+
+
 def _policy_lists() -> tuple[list[str], list[str]]:
     """Load deny/allow lists from env or vendored YAML."""
-    raw = os.environ.get('LICENSE_DENY_LIST', '[]')
+    raw = os.environ.get('LICENSE_DENY_LIST')
     try:
-        deny_l = _parse_deny_list(raw)
+        deny_l = _org_deny_list() if raw is None else _parse_deny_list(raw)
+    except LicensePolicyError:
+        raise
     except (json.JSONDecodeError, ValueError) as e:
         raise LicensePolicyError(f'Invalid LICENSE_DENY_LIST: {e}') from e
+    _require_org_entries(deny_l)
 
     raw_allow = os.environ.get('LICENSE_ALLOW_LIST')
     try:
@@ -136,7 +192,7 @@ def _policy_lists() -> tuple[list[str], list[str]]:
 
 
 def main() -> int:
-    """Entry point: SPDX path plus deny/allow lists from env or thresholds YAML."""
+    """Entry point: SPDX path, own package and deny/allow lists from env or thresholds YAML."""
     sbom = Path(os.environ.get('SPDX_SBOM_PATH', 'quality-output/sbom-spdx.json'))
     try:
         deny_l, allow_l = _policy_lists()
@@ -144,6 +200,15 @@ def main() -> int:
         print(str(e), file=sys.stderr)
         return e.code
 
+    own = os.environ.get('LICENSE_OWN_PACKAGE', '')
+    if not is_exact_name(own):
+        print(f'LICENSE_OWN_PACKAGE is one exact package name, not {own!r}', file=sys.stderr)
+        return 2
+    return _check_sbom(sbom, own, deny_l, allow_l)
+
+
+def _check_sbom(sbom: Path, own: str, deny_l: list[str], allow_l: list[str]) -> int:
+    """Check the packages of one SBOM, without the own package when it is named."""
     if not sbom.is_file():
         print(f'No SPDX SBOM at {sbom}; license gate fails closed.', file=sys.stderr)
         return 1
@@ -154,9 +219,13 @@ def main() -> int:
         print(f'Invalid SPDX JSON at {sbom}: {e}', file=sys.stderr)
         return 3
 
-    packages = data.get('packages', [])
+    packages = data.get('packages') if isinstance(data, dict) else None
     if not isinstance(packages, list):
-        packages = []
+        print(f'{sbom} has no package list, so no license was checked', file=sys.stderr)
+        return 3
+    if own and (packages := without_own_package(packages, own)) is None:
+        print(f'The own package {own!r} is not in the SBOM', file=sys.stderr)
+        return 1
     return _check_packages(packages, deny_l, allow_l)
 
 
@@ -178,3 +247,7 @@ def _check_packages(packages: list[Any], deny_l: list[str], allow_l: list[str]) 
         _print_findings('Licenses not on SC-LIC-001 allow-list:', misses)
         return 1
     return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
