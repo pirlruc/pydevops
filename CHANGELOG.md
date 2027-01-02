@@ -5,6 +5,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- `python-quality.yml`, `scripts/check-consumer-quality.sh` and the image docs pin ci-python 5.0.0: Debian index `sha256:4037d6f5…`, linux/amd64 `sha256:72bb9fa4…`; Alpine index `sha256:a6e1cc23…`, linux/amd64 `sha256:a0d5454f…`. The image ships gzip, so the job containers no longer need the gzip stand-in.
+
 ## [5.0.0] - 2027-01-02
 
 ### Added

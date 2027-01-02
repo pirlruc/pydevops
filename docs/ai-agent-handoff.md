@@ -13,7 +13,7 @@ Python CI. See [`README.md`](../README.md) and [`docs/workflows.md`](workflows.m
 | commondevops caller pin | v6.36.1 `2773fc57e3d6676584008f00a633f1a1950cedda`, one pin in every workflow (CI-034), `python-release.yml` publishing through `common-release-sign` included. `ops-repo-ci` runs `check_rescan_parity`, `check_vendored_copies` and `run_dependabot_policy`; it reads the private scaffold with `GUARDRAILS_READ_TOKEN` as `scaffold_token` |
 | Shield and supply-chain images | ci-lint 6.36.0 in `python-quality.yml`, ci-supply-chain 6.36.0-debian in `common-supply-chain.yml` |
 | containerdevops caller pin | **6.28.0** `46242787982d0d0ada255945672c7884c1480dfc` in `ci-python-image.yml` (container-image-pipeline), `hub-description.yml` and the registry sweep. Both Docker Hub callers have a `settings` job: Hub is left out without the secrets or with `vars.DOCKERHUB_PUBLISH == 'false'` (`tests/test_dockerhub_guard.py`) |
-| ci-python in `python-quality.yml` | `4.0.2` linux/amd64 `sha256:92eca37f…` (ships vulture 2.16 and jscpd 5.4.3; one uid and gid 1000 entry), signed by the containerdevops pipeline. `ops-repo-ci` fails when a pin is not the newest release digest (`check_published_digests`). The rescans read the newest release and verify its signature |
+| ci-python in `python-quality.yml` | `5.0.0` linux/amd64 `sha256:72bb9fa4…` (ships vulture 2.16, jscpd 5.4.3 and gzip; one uid and gid 1000 entry), signed by the containerdevops pipeline. `ops-repo-ci` fails when a pin is not the newest release digest (`check_published_digests`). The rescans read the newest release and verify its signature |
 | Package version | **3.0.1** (`pyproject.toml`, not the release version) |
 
 ## Delivery status
@@ -236,4 +236,4 @@ Wave 5: commondevops **5.1.2** (`b3c462be…`). `ci-scripts` and `python-quality
   commondevops 5.4.1, and containerdevops 6.3.0. braces GHSA-vfj7-8cjw-p6xm
   is ignored until 2027-01-31.
 
-*Last updated: 2027-01-02 — release 5.0.0 (PR #429): PDO-AUDIT22-001, PDO-NJORD-001 T1–T3, PDO-PIN-019; next: the ci-python digest write-back, PDO-JSCPDBUMP-001-T2, PDO-NJORD-001-T4 after the transfer.*
+*Last updated: 2027-01-02 — release 5.0.0 (PR #429) and its ci-python digests: PDO-AUDIT22-001, PDO-NJORD-001 T1–T3, PDO-PIN-019; next: PDO-JSCPDBUMP-001-T2, PDO-NJORD-001-T4 after the transfer.*
