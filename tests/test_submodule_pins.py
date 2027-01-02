@@ -23,7 +23,9 @@ def repository(repo: Path, links: dict[str, str]) -> Path:
     """Commit the given gitlinks, with pins for the expected ones."""
     git(repo, 'init', '-q')
     (repo / '.github').mkdir()
-    modules = ''.join(f'[submodule "{path}"]\n\tpath = {path}\n\turl = ./{path}\n' for path in links)
+    modules = ''.join(
+        f'[submodule "{path}"]\n\tpath = {path}\n\turl = ./{path}\n' for path in links
+    )
     (repo / '.gitmodules').write_text(modules, encoding='utf-8')
     pins = ''.join(f'{path} 1.0.0 {sha}\n' for path, sha in PINNED.items())
     (repo / '.github' / 'submodule-pins.txt').write_text(pins, encoding='utf-8')
