@@ -38,9 +38,9 @@ jobs:
       actions: read
       security-events: write
       id-token: write
-    uses: pirlruc/commondevops/.github/workflows/ops-repo-ci.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
+    uses: pirlruc/commondevops/.github/workflows/ops-repo-ci.yml@2773fc57e3d6676584008f00a633f1a1950cedda # v6.36.1
     with:
-      scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
+      scripts_ref: 2773fc57e3d6676584008f00a633f1a1950cedda # v6.36.1
       shell_scripts: scripts/*.sh
       ruff_paths: scripts/lint-doc-links.py scripts/validate-yaml.py
       yaml_files: docs/issues.yml docs/guardrail-deviations.yml docs/issues-sync-targets.yml
@@ -58,9 +58,13 @@ jobs:
       # Pins of ci-python must be the newest published digest (CI-062).
       check_published_digests: true
       pinned_link_lint: true
+      # Ignore review dates, cooldowns and git registries (SC-DEP-001, SC-DEP-005, SC-DEP-006).
+      run_dependabot_policy: true
     secrets:
       repo_token: ${{ secrets.SCORECARD_TOKEN }}
       guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
+      # The doc lint and the vendored copies check read the private scaffold.
+      scaffold_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
   threshold-drift:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
@@ -104,9 +108,9 @@ jobs:
   suppressions:
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-suppression-diff.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
+    uses: pirlruc/commondevops/.github/workflows/common-suppression-diff.yml@2773fc57e3d6676584008f00a633f1a1950cedda # v6.36.1
     with:
-      scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
+      scripts_ref: 2773fc57e3d6676584008f00a633f1a1950cedda # v6.36.1
       # The checker of the pin judges the pull request, not the copy in it (CI-034).
       pinned_script: true
 
@@ -114,10 +118,10 @@ jobs:
     permissions:
       contents: read
       issues: read
-    uses: pirlruc/commondevops/.github/workflows/common-scaffold-verify.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
+    uses: pirlruc/commondevops/.github/workflows/common-scaffold-verify.yml@2773fc57e3d6676584008f00a633f1a1950cedda # v6.36.1
     with:
       blocking: true
-      scripts_ref: f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
+      scripts_ref: 2773fc57e3d6676584008f00a633f1a1950cedda # v6.36.1
     secrets:
       packs_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
@@ -126,7 +130,7 @@ jobs:
       actions: read
       contents: read
       security-events: write
-    uses: pirlruc/commondevops/.github/workflows/common-codeql.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
+    uses: pirlruc/commondevops/.github/workflows/common-codeql.yml@2773fc57e3d6676584008f00a633f1a1950cedda # v6.36.1
     with:
       languages: python,actions
 
@@ -421,6 +425,14 @@ jobs:
               sys.exit(1)
           print("PASS: no pip-audit vulnerabilities.")
           PY
+      # The findings upload reads pip_audit.json (CI-071).
+      - name: Keep the pip-audit report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          retention-days: 1
+          name: scripts-audit-results
+          path: _ci_summary/pip_audit.json
       - name: Scripts quality — job summary
         if: always()
         run: uv run python -m scripts.ci_scripts_job_summary >> "${GITHUB_STEP_SUMMARY}"
@@ -506,9 +518,33 @@ jobs:
   image-guard:
     permissions:
       pull-requests: read
-    uses: pirlruc/commondevops/.github/workflows/common-image-guard.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
+    uses: pirlruc/commondevops/.github/workflows/common-image-guard.yml@2773fc57e3d6676584008f00a633f1a1950cedda # v6.36.1
     with:
       image_paths: docker/
+
+  # Sends the scan reports of this run to DefectDojo (CI-071): the ops jobs, the
+  # pip-audit report of ci-scripts, and the reports of the two fixture calls. It
+  # runs while the repository variable DEFECTDOJO_URL is set, never for a pull
+  # request.
+  upload-scans:
+    needs: [ops, ci-scripts, smoke, scripts-smoke]
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.DEFECTDOJO_URL != '' &&
+      (needs.ops.result == 'success' || needs.ops.result == 'failure' || needs.ops.result == 'skipped') &&
+      (needs.ci-scripts.result == 'success' || needs.ci-scripts.result == 'failure' || needs.ci-scripts.result == 'skipped') &&
+      (needs.smoke.result == 'success' || needs.smoke.result == 'failure' || needs.smoke.result == 'skipped') &&
+      (needs.scripts-smoke.result == 'success' || needs.scripts-smoke.result == 'failure' || needs.scripts-smoke.result == 'skipped') }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write # The server checks the job's identity token.
+    uses: pirlruc/commondevops/.github/workflows/common-scan-upload.yml@2773fc57e3d6676584008f00a633f1a1950cedda # v6.36.1
+    with:
+      url: ${{ vars.DEFECTDOJO_URL }}
+      pattern: "{common-*-results*,quality-bundle*,python-scripts-reports-*,scripts-audit-results}"
+    secrets:
+      cf_access_client_id: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+      cf_access_client_secret: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
 
   # One required check for every other job (CI-032, CI-044). A skipped job passes,
   # so a Dependabot pull request can still merge.
@@ -527,7 +563,8 @@ jobs:
       - package
       - scripts-smoke
       - image-guard
+      - upload-scans
     permissions: {}
-    uses: pirlruc/commondevops/.github/workflows/common-required-jobs.yml@f7932e71ccde0323e83423dc58a2633d8d1a6341 # v6.33.0
+    uses: pirlruc/commondevops/.github/workflows/common-required-jobs.yml@2773fc57e3d6676584008f00a633f1a1950cedda # v6.36.1
     with:
       results: ${{ toJSON(needs) }}
