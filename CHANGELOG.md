@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- The `ci-python` publish and the Hub Overview push leave Docker Hub out, with a notice, when its secrets are not set or the variable `DOCKERHUB_PUBLISH` is `false`. With the secrets set, Docker Hub is published as before (REL-PUB-002).
 - Every reusable workflow takes `runs_on`, default `"ubuntu-24.04"` (PDO-NJORD-001).
 - `python-quality.yml` takes `license_own_package`: the license gate leaves out the caller's own package, matched by its exact name, as the commondevops gate does (SC-LIC-004, PDO-DES-01).
 - `python-release.yml` takes `sign` and `attest`; `python-mutation.yml` takes `uv_workspace`; `python-quality.yml` takes `container_user`.
@@ -17,6 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- The containerdevops pin moves from 6.27.0 to 6.28.0 (`46242787982d0d0ada255945672c7884c1480dfc`) in the `ci-python` image pipeline, its `scripts_ref`, the Hub Overview push and the registry sweep. In the `ci-python` publish, a failed cosign signature, attestation, provenance or platform check now fails the job, and the lint job runs with ci-lint 6.36.0 (PDO-PIN-019-T5).
 - **Breaking.** The licence of the repository, the package and the `ci-python` image changes from MIT to Apache-2.0, with a `NOTICE` file (PDO-NJORD-001-T1, SC-LIC-003).
 - **Breaking.** `python-quality.yml` runs its job containers as `container_user` (default `1001:1001`) instead of root, so `app_install_command` cannot use `apt-get` or write outside the workspace and `HOME`. A test job with `test_compose_file` stays root. The shield no longer downloads gitleaks when the image lacks it (PDO-SEC-01).
 - **Breaking.** `python-release.yml` needs a committed `uv.lock`, a tag equal to the project version and metadata that passes `twine check --strict`. It signs and publishes through commondevops `common-release-sign`, so a release gains `.sigstore.json` files and a `.sha256` for the SBOM, and a published asset is never replaced (PDO-BUG-04, SC-SIGN-001).
